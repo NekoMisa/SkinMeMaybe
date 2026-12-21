@@ -1,4 +1,6 @@
-Skin Me Maybe 1.3.0-beta.1 | WoW Forever
+Skin Me Maybe 1.3.0-beta.2 | WoW Forever
+
+Beta 2 resets all settings once per character, including mute. Animated Misa and Random with all seven custom tones are on by default. Later changes are saved normally.
 
 This opt-in beta needs in-game testing. Please report issues on GitHub.
 
@@ -10,7 +12,7 @@ This opt-in beta needs in-game testing. Please report issues on GitHub.
 - Pick a tone, turn audio off or shuffle a custom selection without
   consecutive repeats when multiple sounds are selected.
 - Preview sounds, choose an audio channel and set a sound cooldown.
-- Existing characters keep their previous reminder settings.
+
 
 Skin Me Maybe 1.2.1 | WoW Forever
 

@@ -1,4 +1,7 @@
-Skin Me Maybe  |  WoW Forever  |  1.3.0-beta.1
+Skin Me Maybe  |  WoW Forever  |  1.3.0-beta.2
+
+Beta 2 resets all preferences once per character, including mute.
+Animated Misa and all seven custom tones in Random start enabled.
 
 INSTALL
 
@@ -35,7 +38,7 @@ reminders stay active. The rest of the banner lets clicks pass through.
 Type /mskin or open Settings > AddOns > Skin Me Maybe outside combat.
 Check for Active on your skinner. Choose a mode, adjust the distance
 and toggle the chime. Preview shows a sample alert. Defaults restores
-Auto mode, 10 yards and sound on. Changes apply immediately.
+Auto mode, 10 yards, animated Misa and Random sound. Changes apply immediately.
 Loot a skinnable mob and leave it targeted or under the pointer until
 the Skinnable line appears. Walk away without skinning. The default
 distance is 10 yards from where you looted or first noticed the corpse.

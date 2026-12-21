@@ -51,6 +51,7 @@ function CreateFrame(kind,name,parent)
     return o
 end
 SlashCmdList={}
+function PlaySoundFile() PlaySound() end
 function PlaySound() assert(not combat); sound=sound+1 end
 function GetTime() return time end
 function UnitAffectingCombat() return combat end
@@ -141,6 +142,7 @@ test("clear",function() take(A);cmd("clear");leave();assert(count==0) end)
 test("expiry",function() take(A);start();leave();wait(125);stop();wait(1);assert(count==0) end)
 local ignore=frames[3]
 test("compact ignore button and click-through banner",function()
+    SkinMeMaybeDB.display.style=1;cmd("test")
     assert(ignore.kind=="Button" and ignore.parent==ui and ignore.text=="Ignore")
     assert(ignore.mouse and not ui.mouse and ignore.click=="LeftButtonDown")
     assert(ignore.width==60 and ignore.height==24 and ignore.hitWidth==72 and ignore.hitHeight==36)
@@ -203,27 +205,38 @@ test("combat blocks settings and preview",function()
     category.panel:Hide(); start(); cmd(""); click("Preview")
     assert(not category.panel.shown and count==0 and sound==0); stop()
 end)
-test("preserves saved settings on upgrade",function()
+test("beta 2 resets old preferences once",function()
     SkinMeMaybeDB={mode="on",sound=false,yards=29}
     fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
+    local d=SkinMeMaybeDB
+    assert(d.mode=="auto" and d.yards==10 and d.sound and not d.minimap)
+    assert(d.display.style==4 and d.display.motion~=false and d.display.tone==9)
+    assert(d.display.pool[1]==false)
+    for i=2,8 do assert(d.display.pool[i]~=false) end
+end)
+test("beta 2 saves subsequent edits",function()
+    local d=SkinMeMaybeDB
+    d.mode,d.sound,d.yards,d.display.style,d.display.tone="on",false,29,2,6
+    fire("ADDON_LOADED","SkinMeMaybe");cmd("")
+    assert(SkinMeMaybeDB.display.style==2 and SkinMeMaybeDB.display.tone==6)
     assert(widget("Distance").value==29 and not widget("On").enabled and not widget("Sound").checked)
 end)
 test("invalid saved settings recover",function()
-    SkinMeMaybeDB={mode="oops",sound=1,yards=88}
+    SkinMeMaybeDB={preferencesVersion=2,mode="oops",sound=1,yards=88}
     fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
     assert(widget("Distance").value==40 and not widget("Auto").enabled and widget("Sound").checked)
 end)
 local played={}
-function PlaySoundFile(path,channel) played[#played+1]={path,channel} end
+function PlaySoundFile(path,channel) PlaySound(); played[#played+1]={path,channel} end
 test("custom sounds and off",function()
-    cmd("");click("Customize")
+    cmd("");click("Customize");click("Tone9")
     click("Channel")
     for i=2,8 do click("Tone"..i);click("Listen");assert(played[i-1][2]=="Master") end
-    click("Tone10");click("Test");assert(ui.shown and #played==7 and sound==0)
+    click("Tone10");click("Test");assert(ui.shown and #played==7 and sound==7)
 end)
 test("random pool never repeats and retains one choice",function()
-    click("Defaults");click("Tone9")
-    for i=1,6 do click("Tone"..i) end
+    click("Defaults")
+    for i=2,6 do click("Tone"..i) end
     for i=1,20 do
         click("Listen")
         if i>1 then assert(played[#played][1]~=played[#played-1][1]) end
@@ -259,13 +272,13 @@ test("Misa dismiss follows the wider label and caps at 204",function()
     local widths, x={120,68}
     ui.GetStringWidth=function() return table.remove(widths,1) end
     ignore.SetPoint=function(_,a,b,c,d) if a=="LEFT" then x=d end end
-    click("Style4");assert(x==171)
+    click("Test");assert(x==171)
     widths={82,177};click("Test");assert(x==228)
     widths={81,350};click("Test");assert(x==255)
     ui.GetStringWidth=nil;ignore.SetPoint=nil;click("Defaults");click("Test")
 end)
 test("Misa pose sequence, still mode and Classic restore",function()
-    cmd("");click("Defaults");framesSeen={};click("Style4")
+    cmd("");click("Defaults");click("Style1");framesSeen={};click("Style4")
     assert(ignore.width==24)
     wait(1.5)
     assert(table.concat(framesSeen,","):gsub("%.0","")=="1,2,3,4,5,4")
@@ -273,7 +286,7 @@ test("Misa pose sequence, still mode and Classic restore",function()
     click("Style1");assert(ignore.width==60);click("Defaults")
 end)
 test("Misa celebrates only the displayed skin",function()
-    cmd("");click("Defaults");click("Style4");wait(6)
+    cmd("");click("Defaults");click("Test");wait(6)
     take(A);leave();units.mouseover=B;spell("START");spell("SUCCEEDED")
     assert(alertText=="Wolf")
     units.mouseover=A;spell("START");spell("SUCCEEDED")

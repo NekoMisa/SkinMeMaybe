@@ -107,13 +107,13 @@ local function setup(reset)
     local p = not reset and db.display
     if type(p) ~= "table" then p={} end
     db.display=p
-    p.style=limit(p.style,1,4,1)
+    p.style=limit(p.style,1,4,4)
     p.size=limit(p.size,60,160,100)
     p.opacity=limit(p.opacity,20,100,100)
-    p.tone=limit(p.tone,1,9,1)
+    p.tone=limit(p.tone,1,9,9)
     p.channel=limit(p.channel,1,3,1)
     p.delay=limit(p.delay,0,30,0)
-    p.pool=type(p.pool)=="table" and p.pool or {}
+    p.pool=type(p.pool)=="table" and p.pool or {[1]=false}
     p.x,p.y=tonumber(p.x) or 0,tonumber(p.y) or 155
     last,ready=nil,0
 end
@@ -813,6 +813,8 @@ local function handle(_, event, ...)
     if event == "ADDON_LOADED" then
         if (...) ~= addonName then return end
         db = type(SkinMeMaybeDB) == "table" and SkinMeMaybeDB or {}
+        -- One-time beta 2 reset. Later logins retain the tester's new choices.
+        if db.preferencesVersion ~= 2 then db={preferencesVersion=2} end
         SkinMeMaybeDB = db
         db.minimap=db.minimap==true
         setup(false)
