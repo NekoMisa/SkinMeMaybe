@@ -1,4 +1,6 @@
-Skin Me Maybe 1.2.0 | WoW Forever
+Skin Me Maybe 1.2.1 | WoW Forever
+
+1.2.1 fixes automatic packaging for CurseForge. The in-game features are unchanged from 1.2.0.
 
 New in 1.2.0
 

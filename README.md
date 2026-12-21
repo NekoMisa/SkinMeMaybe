@@ -2,11 +2,11 @@
 
 # Skin Me Maybe
 
-**A skinning reminder for WoW Forever** · v1.2.0 · by Misa
+**A skinning reminder for WoW Forever** · v1.2.1 · by Misa
 
 Looted a wolf, pulled the next pack, and forgot the leather? Skin Me Maybe gives you a quick reminder once you're out of combat and have moved away. It never targets, loots, or skins anything for you.
 
-[**Download Skin Me Maybe v1.2.0**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.2.0.zip)
+[**Download Skin Me Maybe v1.2.1**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.2.1.zip)
 
 ## Install
 
@@ -15,7 +15,7 @@ Looted a wolf, pulled the next pack, and forgot the leather? Skin Me Maybe gives
 3. Check that the file path ends in `AddOns\SkinMeMaybe\SkinMeMaybe.toc`.
 4. Enable **Skin Me Maybe** on the AddOns screen. Once in game, use `/mskin test` outside combat to preview the banner and chime.
 
-No other addons are required. If you cloned this repository, copy just the [SkinMeMaybe](SkinMeMaybe) folder.
+No other addons are required. If you cloned the repository, place `SkinMeMaybe.lua` and `SkinMeMaybe.toc` directly in `AddOns\SkinMeMaybe\`.
 
 ## How reminders work
 
@@ -27,7 +27,7 @@ If you're in combat, the reminder waits. Several corpses can share a single bann
 
 Open **Settings → AddOns → Skin Me Maybe** or type `/mskin` outside combat. Choose a tracking mode, adjust the distance with the slider or the + and − buttons, and toggle the chime. Preview shows a sample alert. Clear reminders dismisses the banner and forgets pending corpses. Defaults restores Auto, 10 yards and sound on.
 
-[Read the changelog](SkinMeMaybe/CHANGELOG.txt)
+[Read the changelog](CHANGELOG.txt)
 
 ## Commands
 

@@ -69,7 +69,7 @@ C_TooltipInfo={GetUnit=function(u)
     local c=status=="red" and {r=1,g=.1,b=.1} or {r=1,g=.5,b=0}
     return {guid=id,lines={{leftText=names[id]}, {leftText=status and "Skinnable" or "Corpse",leftColor=c}}}
 end}
-local f=assert(loadfile("SkinMeMaybe/SkinMeMaybe.lua"))
+local f=assert(loadfile("SkinMeMaybe.lua"))
 f("SkinMeMaybe")
 local ev,ui=frames[1],frames[2]
 local function fire(event,...) ev:OnEvent(event,...) end
