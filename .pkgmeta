@@ -1,0 +1,13 @@
+# The addon is already in its own folder. Move it out of the staging
+# folder so WoW finds SkinMeMaybe/SkinMeMaybe.toc directly.
+package-as: SkinMeMaybe-Source
+enable-nolib-creation: no
+
+ignore:
+  - README.md
+  - assets
+  - downloads
+  - tests
+
+move-folders:
+  SkinMeMaybe-Source/SkinMeMaybe: SkinMeMaybe
