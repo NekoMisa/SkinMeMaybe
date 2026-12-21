@@ -2,11 +2,11 @@
 
 # Skin Me Maybe
 
-**A skinning reminder for WoW Forever** · v1.2.1 · by Misa
+**A skinning reminder for WoW Forever** · v1.3.0 · by Misa
 
 Looted a wolf, pulled the next pack, and forgot the leather? Skin Me Maybe gives you a quick reminder once you're out of combat and have moved away. It never targets, loots, or skins anything for you.
 
-[**Download Skin Me Maybe v1.2.1**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.2.1.zip)
+[**Download Skin Me Maybe v1.3.0**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.3.0.zip)
 
 ## Install
 
@@ -15,17 +15,23 @@ Looted a wolf, pulled the next pack, and forgot the leather? Skin Me Maybe gives
 3. Check that the file path ends in `AddOns\SkinMeMaybe\SkinMeMaybe.toc`.
 4. Enable **Skin Me Maybe** on the AddOns screen. Once in game, use `/mskin test` outside combat to preview the banner and chime.
 
-No other addons are required. If you cloned the repository, place `SkinMeMaybe.lua` and `SkinMeMaybe.toc` directly in `AddOns\SkinMeMaybe\`.
+No other addons are required. If you cloned the repository, place `SkinMeMaybe.lua`, `SkinMeMaybe.toc` and the `Media` folder directly in `AddOns\SkinMeMaybe\`.
 
 ## How reminders work
 
 Leave a looted creature targeted or under your pointer until the game shows **Skinnable**. The addon skips red skill warnings and watches each confirmed corpse separately. The default reminder distance is **10 yards** from where you looted or first noticed the corpse.
 
-If you're in combat, the reminder waits. Several corpses can share a single banner. Click **Ignore** to dismiss the displayed group immediately. Other pending reminders stay active. The rest of the banner lets clicks pass through, and the banner fades after five seconds.
+If you're in combat, the reminder waits. Several corpses can share a single banner. Click **×** or **Ignore** to dismiss the displayed group immediately. Other pending reminders stay active. The rest of the banner lets clicks pass through, and the banner fades after five seconds.
 
 ## Settings
 
-Open **Settings → AddOns → Skin Me Maybe** or type `/mskin` outside combat. Choose a tracking mode, adjust the distance with the slider or the + and − buttons, and toggle the chime. Preview shows a sample alert. Clear reminders dismisses the banner and forgets pending corpses. Defaults restores Auto, 10 yards and sound on.
+Click the pelt icon on the minimap or type `/mskin` outside combat. Drag the icon around the rim or uncheck **Show minimap settings button** to hide it. Type `/mskin` to bring the menu back.
+
+- **Display & sounds** lets you choose Classic, Text, Icon or animated Misa. Adjust size and opacity or drag the reminder with `/mskin move`.
+- Pick a tone, shuffle favourites, or turn sound off. You can also change the audio channel and cooldown.
+- Optional private minimap markers show your approximate loot location for 30 seconds.
+
+Animated Misa and seven shuffled tones are the defaults. Upgrading from 1.2.1 or beta 1 resets preferences once, including mute. Beta 2 preferences carry over.
 
 [Read the changelog](CHANGELOG.txt)
 
@@ -38,9 +44,10 @@ Settings are saved per character. You can also use `/skinmemaybe` in place of `/
 | `/mskin` | Open the settings menu. |
 | `/mskin status` | Show tracking status, distance and sound in chat. |
 | `/mskin help` | List commands. |
-| `/mskin test` | Preview a reminder outside combat and try the Ignore button. |
+| `/mskin test` | Preview a reminder outside combat and try dismissing it. |
+| `/mskin move` | Drag the reminder and release to save. |
 | `/mskin 15` | Set the distance to 15 yards. Use any whole number from 5 to 40. |
-| `/mskin sound` | Toggle the chime. It uses the game's sound effects channel and starts enabled. |
+| `/mskin sound` | Toggle reminder sounds. |
 | `/mskin clear` | Dismiss the banner and clear all pending reminders. |
 | `/mskin auto` | Enable tracking only on characters with Skinning. This is the default. |
 | `/mskin on` | Enable tracking even if profession detection fails. |
@@ -58,3 +65,4 @@ Settings are saved per character. You can also use `/skinmemaybe` in place of `/
 Run `lua tests/reminder.lua` from the repository root with Lua 5.3 or 5.4. The tests simulate WoW events and UI interactions. In-game verification is still needed.
 
 [Report a bug](https://github.com/NekoMisa/SkinMeMaybe/issues) with your client version, what you looted, and whether you were in combat or inside an instance.
+

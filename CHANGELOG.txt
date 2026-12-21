@@ -1,3 +1,18 @@
+Skin Me Maybe 1.3.0 | WoW Forever
+
+Open /mskin or click the pelt icon on the minimap.
+
+- Drag the settings button around the minimap or hide it in settings.
+- Move the reminder by dragging Misa or the text. You can also use /mskin move.
+- Adjust size and opacity. Choose Classic, Text, Icon or animated Misa.
+- Pick a notification tone, shuffle your favourites or turn sound off.
+  Preview sounds and adjust the audio channel and cooldown.
+- Enable private minimap markers to find approximate loot spots for 30 seconds.
+
+Animated Misa and Random with seven custom sounds are the defaults.
+Upgrading from 1.2.1 or beta 1 resets settings once, including mute.
+Beta 2 settings carry over.
+
 Skin Me Maybe 1.2.1 | WoW Forever
 
 1.2.1 fixes automatic packaging for CurseForge. The in-game features are unchanged from 1.2.0.
@@ -15,3 +30,4 @@ Also included since 1.0.0 Beta
 - Other pending reminders stay active. The rest of the banner lets clicks pass through.
 
 The original 1.0.0 Beta introduced distance-based reminders for confirmed skinnable corpses, grouped alerts, the optional chime and combat suppression.
+

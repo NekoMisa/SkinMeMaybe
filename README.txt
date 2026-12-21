@@ -1,4 +1,7 @@
-Skin Me Maybe  |  WoW Forever  |  1.2.1
+Skin Me Maybe  |  WoW Forever  |  1.3.0
+
+Upgrading from beta 2 keeps your settings. Earlier builds reset once, including mute.
+Animated Misa and all seven custom tones in Random start enabled.
 
 INSTALL
 
@@ -11,6 +14,22 @@ AddOns\SkinMeMaybe\SkinMeMaybe.toc
 Start Forever and enable Skin Me Maybe on the AddOns screen.
 It has no dependencies. Settings are saved separately for each character.
 
+DISPLAY & SOUNDS
+
+Open /mskin and choose Display & sounds. Classic keeps the original
+banner. Text removes the background. Icon uses a small X to dismiss.
+Misa points at floating text. Click the small X to dismiss. Click Motion to keep her still.
+Choose Drag to move or type /mskin move outside combat. Hold the left
+mouse button on Misa or the text and release to save and lock.
+Reset position restores the original anchor. Size and opacity apply to
+all styles. Defaults resets all preferences for this character.
+
+Choose a sound, Off, or Random. While Random is selected, click tones
+to include or exclude them. At least one stays selected. Click Random
+again to return to Classic WoW. Play sound previews the selection.
+The channel button cycles through SFX, Master and Dialog. Cooldown
+limits how often live alerts make sound. Previews bypass the cooldown.
+
 TRY IT
 
 Type /mskin test out of combat to preview the banner and chime.
@@ -20,7 +39,7 @@ reminders stay active. The rest of the banner lets clicks pass through.
 Type /mskin or open Settings > AddOns > Skin Me Maybe outside combat.
 Check for Active on your skinner. Choose a mode, adjust the distance
 and toggle the chime. Preview shows a sample alert. Defaults restores
-Auto mode, 10 yards and sound on. Changes apply immediately.
+Auto mode, 10 yards, animated Misa and Random sound. Changes apply immediately.
 Loot a skinnable mob and leave it targeted or under the pointer until
 the Skinnable line appears. Walk away without skinning. The default
 distance is 10 yards from where you looted or first noticed the corpse.
@@ -35,12 +54,28 @@ You can also use /skinmemaybe in place of /mskin.
 /mskin status  Show character status, distance and sound in chat
 /mskin help    List commands
 /mskin test    Preview the banner and sound outside combat
+/mskin move    Reposition the reminder outside combat
 /mskin 15      Set the reminder distance to 15 yards (range 5 to 40)
-/mskin sound   Toggle the chime, which uses the game's SFX channel
+/mskin sound   Toggle the chime, on the selected channel
 /mskin clear   Dismiss the banner and forget current corpses
 /mskin auto    Enable only on characters with Skinning (default)
 /mskin on      Enable even if the profession check fails
 /mskin off     Disable tracking and clear reminders
+
+MINIMAP
+
+Click the pelt button for settings or drag it around the minimap rim.
+Uncheck Show minimap settings button to hide it. Type /mskin to
+show the settings again. This is separate from the loot markers.
+
+Open /mskin and enable Mark loot spots on minimap (30 sec). This is
+off by default for each character. Real alerts add private pink marks
+at your recorded position when looting or detecting a corpse. Nearby
+corpses may share a spot. Distant marks stay at the minimap edge.
+Marks hide during combat and when coordinates are unavailable.
+They expire after 30 seconds or clear when you dismiss the alert,
+skin the matching corpse, clear reminders, change worlds or disable
+tracking. A preview never adds a mark.
 
 WHAT THE ADDON CAN SEE
 
@@ -56,3 +91,4 @@ is approximate. Where WoW hides coordinates, such as in dungeons, it
 estimates movement from speed. Circling or turning back may count as
 walking away. Tracking ends after two minutes from confirmation, on
 death, or when leaving the world. Nothing is clicked or skinned for you.
+

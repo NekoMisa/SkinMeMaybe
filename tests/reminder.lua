@@ -5,6 +5,7 @@ local A,B,C="Creature-A","Creature-B","Creature-C"
 local names={[A]="Wolf",[B]="Boar",[C]="Vulture"}
 local function nop() end
 local methods={}
+function methods:GetFrameLevel() return 1 end
 local widgets, category = {}, nil
 Settings = {
     RegisterCanvasLayoutCategory=function(panel,name)
@@ -14,6 +15,7 @@ Settings = {
     RegisterAddOnCategory=function(c) category=c end,
     OpenToCategory=function(id) assert(id==42); category.panel:Show() end,
 }
+function methods:SetShown(v) if self.frameName~="SkinMeMaybeLauncher" then return end if v then self:Show() else self:Hide() end end
 function methods:SetEnabled(v) self.enabled=v end
 function methods:IsVisible() return self.shown end
 function methods:SetChecked(v) self.checked=v end
@@ -23,17 +25,28 @@ function methods:SetValue(v)
     if self.OnValueChanged then self:OnValueChanged(v) end
 end
 function methods:SetScript(key,value) self[key]=value end
-function methods:CreateTexture() return self end
+local framesSeen={}
+function methods:CreateTexture()
+    return setmetatable({SetTexCoord=function(self,x,r,y,b)
+        if r-x==.25 and b-y==.5 then framesSeen[#framesSeen+1]=1+4*x+8*y end
+    end},{__index=function() return nop end})
+end
 function methods:CreateFontString() if self.frameName=="SkinMeMaybeOptions" then return {SetText=nop,SetPoint=nop} end return self end
 function methods:SetText(t) self.text=t; if self.kind~="Button" then alertText=t end end
 function methods:EnableMouse(enabled) self.mouse=enabled end
 function methods:RegisterForClicks(click) self.click=click end
 function methods:SetSize(w,h) self.width=w;self.height=h end
-function methods:SetHitRectInsets(l,r,t,b) self.hitWidth=self.width-l-r;self.hitHeight=self.height-t-b end
-function methods:Hide() self.shown=false end
+function methods:SetHitRectInsets(l,r,t,b) self.hitLeft=l;self.hitWidth=self.width-l-r;self.hitHeight=self.height-t-b end
+function methods:Hide()
+    if self.shown and rawget(self,"OnHide") then self:OnHide() end
+    self.shown=false
+end
+function methods:SetFrameStrata(v) self.strata=v end
+function methods:StartMoving() self.movingNow=true end
+function methods:StopMovingOrSizing() self.movingNow=false end
 function methods:Show()
     assert(not combat); self.shown=true
-    if self.frameName=="SkinMeMaybeOptions" then self:OnShow() else count=count+1 end
+    if self.frameName=="SkinMeMaybeOptions" then self:OnShow() elseif self==frames[2] then count=count+1 end
 end
 function CreateFrame(kind,name,parent)
     local o=setmetatable({kind=kind,parent=parent,frameName=name or "",shown=false},{__index=function(_,k)
@@ -45,6 +58,7 @@ function CreateFrame(kind,name,parent)
     return o
 end
 SlashCmdList={}
+function PlaySoundFile() PlaySound() end
 function PlaySound() assert(not combat); sound=sound+1 end
 function GetTime() return time end
 function UnitAffectingCombat() return combat end
@@ -135,6 +149,7 @@ test("clear",function() take(A);cmd("clear");leave();assert(count==0) end)
 test("expiry",function() take(A);start();leave();wait(125);stop();wait(1);assert(count==0) end)
 local ignore=frames[3]
 test("compact ignore button and click-through banner",function()
+    SkinMeMaybeDB.display.style=1;cmd("test")
     assert(ignore.kind=="Button" and ignore.parent==ui and ignore.text=="Ignore")
     assert(ignore.mouse and not ui.mouse and ignore.click=="LeftButtonDown")
     assert(ignore.width==60 and ignore.height==24 and ignore.hitWidth==72 and ignore.hitHeight==36)
@@ -197,16 +212,187 @@ test("combat blocks settings and preview",function()
     category.panel:Hide(); start(); cmd(""); click("Preview")
     assert(not category.panel.shown and count==0 and sound==0); stop()
 end)
-test("preserves saved settings on upgrade",function()
+test("beta 2 resets old preferences once",function()
     SkinMeMaybeDB={mode="on",sound=false,yards=29}
     fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
+    local d=SkinMeMaybeDB
+    assert(d.mode=="auto" and d.yards==10 and d.sound and not d.minimap)
+    assert(d.display.style==4 and d.display.motion~=false and d.display.tone==9)
+    assert(d.display.pool[1]==false)
+    for i=2,8 do assert(d.display.pool[i]~=false) end
+end)
+test("beta 2 saves subsequent edits",function()
+    local d=SkinMeMaybeDB
+    d.mode,d.sound,d.yards,d.display.style,d.display.tone="on",false,29,2,6
+    fire("ADDON_LOADED","SkinMeMaybe");cmd("")
+    assert(SkinMeMaybeDB.display.style==2 and SkinMeMaybeDB.display.tone==6)
     assert(widget("Distance").value==29 and not widget("On").enabled and not widget("Sound").checked)
 end)
 test("invalid saved settings recover",function()
-    SkinMeMaybeDB={mode="oops",sound=1,yards=88}
+    SkinMeMaybeDB={preferencesVersion=2,mode="oops",sound=1,yards=88}
     fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
     assert(widget("Distance").value==40 and not widget("Auto").enabled and widget("Sound").checked)
 end)
+local played={}
+function PlaySoundFile(path,channel) PlaySound(); played[#played+1]={path,channel} end
+test("custom sounds and off",function()
+    cmd("");click("Customize");click("Tone9")
+    click("Channel")
+    for i=2,8 do click("Tone"..i);click("Listen");assert(played[i-1][2]=="Master") end
+    click("Tone10");click("Test");assert(ui.shown and #played==7 and sound==7)
+end)
+test("random pool never repeats and retains one choice",function()
+    click("Defaults")
+    for i=2,6 do click("Tone"..i) end
+    for i=1,20 do
+        click("Listen")
+        if i>1 then assert(played[#played][1]~=played[#played-1][1]) end
+    end
+    click("Tone7");click("Tone8");click("Listen")
+    assert(played[#played][1]:find("Pop.mp3"))
+    click("Tone9");assert(SkinMeMaybeDB.display.tone==1)
+end)
+test("styles, size and position",function()
+    click("Defaults")
+    for i=2,4 do click("Style"..i);assert(ui.shown and SkinMeMaybeDB.display.style==i) end
+    wait(.2)
+    click("Motion");assert(SkinMeMaybeDB.display.motion==false)
+    wait(.2)
+    click("sizeUp");click("opacityDown");click("Move");assert(ui.mouse)
+    UIParent={GetCenter=function() return 500,300 end}
+    ui.GetCenter=function() return 500,400 end
+    assert(ui.strata=="FULLSCREEN_DIALOG" and ui.hitLeft==-88 and ui.hitWidth==444)
+    ui:OnMouseDown("RightButton");assert(not rawget(ui,"movingNow"))
+    ui:OnMouseDown("LeftButton");assert(ui.movingNow)
+    ui:OnMouseUp("LeftButton");assert(not ui.movingNow and ui.hitLeft==0)
+    local p=SkinMeMaybeDB.display
+    assert(not ui.mouse and p.x==50 and p.y==140 and p.opacity==90)
+    click("Center");assert(p.x==0 and p.y==155)
+end)
+test("move command and combat cancellation",function()
+    cmd("move");assert(ui.shown and ui.mouse)
+    ui:OnMouseDown("LeftButton");start()
+    assert(not ui.shown and not ui.mouse and not ui.movingNow)
+    cmd("move");assert(not ui.shown);stop()
+end)
+test("move preview holds pending alerts until release",function()
+    take(A);cmd("move");leave();assert(count==1 and ui.mouse)
+    ui:OnMouseDown("LeftButton");ui:OnMouseUp("LeftButton");wait(.5)
+    assert(count==2 and ui.shown and not ui.mouse)
+end)
+test("cooldown leaves visuals active",function()
+    click("Defaults")
+    for i=1,20 do click("delayUp") end
+    take(A);leave();wait(6);near=true;units.mouseover=B;take(B);leave()
+    assert(count==2 and sound==1)
+    click("Defaults")
+end)
+
+test("Misa dismiss follows the wider label and caps at 204",function()
+    cmd("");click("Defaults")
+    local widths, x={120,68}
+    ui.GetStringWidth=function() return table.remove(widths,1) end
+    ignore.SetPoint=function(_,a,b,c,d) if a=="LEFT" then x=d end end
+    click("Test");assert(x==171)
+    widths={82,177};click("Test");assert(x==228)
+    widths={81,350};click("Test");assert(x==255)
+    ui.GetStringWidth=nil;ignore.SetPoint=nil;click("Defaults");click("Test")
+end)
+test("Misa pose sequence, still mode and Classic restore",function()
+    cmd("");click("Defaults");click("Style1");framesSeen={};click("Style4")
+    assert(ignore.width==24)
+    wait(1.5)
+    assert(table.concat(framesSeen,","):gsub("%.0","")=="1,2,3,4,5,4")
+    click("Motion");framesSeen={};wait(3);assert(#framesSeen==0)
+    click("Style1");assert(ignore.width==60);click("Defaults")
+end)
+test("Misa celebrates only the displayed skin",function()
+    cmd("");click("Defaults");click("Test");wait(6)
+    take(A);leave();units.mouseover=B;spell("START");spell("SUCCEEDED")
+    assert(alertText=="Wolf")
+    units.mouseover=A;spell("START");spell("SUCCEEDED")
+    assert(alertText=="Nice work, nya!");wait(.1);assert(framesSeen[#framesSeen]==6);wait(1.3);assert(not ui.shown)
+    click("Defaults")
+end)
+local dots,rot,rad={},false,100
+Minimap={GetFrameLevel=function() return 1 end,GetCenter=function() return 100,100 end,GetEffectiveScale=function() return 2 end,GetWidth=function() return 200 end,GetHeight=function() return 200 end,GetZoom=function() return 4 end}
+function Minimap:CreateTexture()
+    local t=setmetatable({SetPoint=function(self,_,map,anchor,x,y) self.x,self.y=x,y end,
+        Show=function(self) self.visible=true end,Hide=function(self) self.visible=false end},{__index=function() return nop end})
+    dots[#dots+1]=t
+    return t
+end
+C_Minimap={GetViewRadius=function() return rad end}
+function GetCVar() return rot and "1" or "0" end
+function GetPlayerFacing() return math.pi/2 end
+local function pin(on)
+    cmd("");widget("Minimap"):SetChecked(on);click("Minimap")
+end
+test("pin defaults off and no fake marker for previews",function()
+    cmd("");click("Defaults");assert(not widget("Minimap").checked)
+    take(A);leave();assert(#dots==0)
+    pin(true);click("Preview");assert(#dots==0)
+end)
+test("pin tracks zoom, facing and dismissal",function()
+    take(A);leave();local t=dots[1]
+    assert(t.visible and t.x==0 and t.y==-11)
+    rad=50;wait(.3);assert(t.y==-22)
+    rot=true;wait(.3);assert(t.x==-22 and math.abs(t.y)<.01)
+    rot=false;rad=100;ignore:OnClick();assert(not t.visible)
+end)
+test("pin survives fade, hides in combat and clears on skin",function()
+    take(A);leave();wait(6);assert(dots[1].visible)
+    start();assert(not dots[1].visible);stop();wait(.3);assert(dots[1].visible)
+    units.mouseover=A;spell("START");spell("SUCCEEDED");assert(not dots[1].visible)
+end)
+test("pin missing coordinates and expiry",function()
+    coords=false;take(A);leave();assert(not dots[1].visible)
+    coords=true;units.mouseover=B;near=true;take(B);leave();wait(2);assert(dots[1].visible)
+    wait(31);assert(not dots[1].visible)
+end)
+test("pin fallback zoom, clamp, clear and toggle",function()
+    rad=nil;take(A);leave(150);assert(dots[1].y==-93)
+    click("Clear");assert(not dots[1].visible)
+    units.mouseover=B;near=true;take(B);leave();wait(2);assert(dots[1].visible)
+    pin(false);assert(not dots[1].visible);rad=100
+end)
+
+test("group pins clear separately and reset on zone change",function()
+    pin(true);units.nameplate1=B;take(A,B);leave()
+    assert(dots[1].visible and dots[3].visible)
+    units.mouseover=A;spell("START");spell("SUCCEEDED")
+    assert(dots[1].visible and not dots[3].visible)
+    fire("PLAYER_LEAVING_WORLD");assert(not dots[1].visible)
+    click("Defaults");assert(not SkinMeMaybeDB.minimap)
+end)
+
+test("minimap button opens settings and hides independently",function()
+    local b=widget("Launcher")
+    assert(b.shown and b.parent==Minimap)
+    category.panel:Hide();click("Launcher");assert(category.panel.shown)
+    pin(true)
+    local toggle=widget("ShowLauncher")
+    assert(toggle.checked)
+    toggle:SetChecked(false);click("ShowLauncher")
+    assert(not b.shown and SkinMeMaybeDB.minimap)
+    fire("ADDON_LOADED","SkinMeMaybe")
+    assert(not b.shown)
+    category.panel:Hide();cmd("");assert(category.panel.shown)
+    toggle:SetChecked(true);click("ShowLauncher");assert(b.shown)
+    category.panel:Hide();start();click("Launcher");assert(not category.panel.shown);stop()
+end)
+test("minimap drag saves position and defaults restore it",function()
+    GameTooltip={Hide=nop}
+    function GetCursorPosition() return 400,200 end
+    local b=widget("Launcher")
+    b:OnDragStart();b:OnUpdate();b:OnDragStop()
+    assert(SkinMeMaybeDB.rimX==1 and SkinMeMaybeDB.rimY==0)
+    assert(not rawget(b,"OnUpdate"))
+    cmd("");click("Defaults")
+    assert(b.shown and not SkinMeMaybeDB.rimX and not SkinMeMaybeDB.minimap)
+end)
+
+
 test("standalone menu without Settings API",function()
     Settings=nil; UISpecialFrames={}
     local base=#frames
@@ -218,3 +404,4 @@ end)
 print(cases.." checks passed")
 
 assert(SLASH_SKINMEMAYBE1 == "/mskin" and SLASH_SKINMEMAYBE2 == "/skinmemaybe")
+
