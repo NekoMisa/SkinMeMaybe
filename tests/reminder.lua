@@ -1,0 +1,134 @@
+local frames, time, count, sound, alertText = {}, 0, 0, 0, ""
+local combat, running, coords, pos, near, known, lootable = false,0,true,100,true,true,false
+local units, skins, loot = {}, {}, {}
+local A,B,C="Creature-A","Creature-B","Creature-C"
+local names={[A]="Wolf",[B]="Boar",[C]="Vulture"}
+local function nop() end
+local methods={}
+function methods:SetScript(key,value) self[key]=value end
+function methods:CreateTexture() return self end
+function methods:CreateFontString() return self end
+function methods:SetText(t) self.text=t; if self.kind~="Button" then alertText=t end end
+function methods:EnableMouse(enabled) self.mouse=enabled end
+function methods:RegisterForClicks(click) self.click=click end
+function methods:SetSize(w,h) self.width=w;self.height=h end
+function methods:SetHitRectInsets(l,r,t,b) self.hitWidth=self.width-l-r;self.hitHeight=self.height-t-b end
+function methods:Hide() self.shown=false end
+function methods:Show() assert(not combat); self.shown=true; count=count+1 end
+function CreateFrame(kind,name,parent)
+    local o=setmetatable({kind=kind,parent=parent},{__index=function(_,k) return methods[k] or nop end})
+    frames[#frames+1]=o
+    return o
+end
+SlashCmdList={}
+function PlaySound() assert(not combat); sound=sound+1 end
+function GetTime() return time end
+function UnitAffectingCombat() return combat end
+function InCombatLockdown() return combat end
+function UnitIsDeadOrGhost() return false end
+function UnitIsDead(u) return units[u]~=nil end
+function UnitGUID(u) return units[u] end
+function UnitName(u) return names[units[u]] end
+function UnitTokenFromGUID(id) for k,v in pairs(units) do if v==id then return k end end end
+function UnitPosition(u) if coords then return pos,10,0,1 end end
+function GetUnitSpeed() return running end
+function CheckInteractDistance() assert(not combat); return near end
+function CanLootUnit() return lootable,lootable end
+function GetNumLootItems() return #loot>0 and 1 or 0 end
+function GetLootSourceInfo() return table.unpack(loot) end
+C_SpellBook={IsSpellKnown=function(id) return known and id==8613 end}
+UNIT_SKINNABLE_LEATHER="Skinnable"
+C_TooltipInfo={GetUnit=function(u)
+    local id=units[u]
+    local status=skins[id]
+    if status=="hidden" then error("restricted tooltip") end
+    local c=status=="red" and {r=1,g=.1,b=.1} or {r=1,g=.5,b=0}
+    return {guid=id,lines={{leftText=names[id]}, {leftText=status and "Skinnable" or "Corpse",leftColor=c}}}
+end}
+local f=assert(loadfile("SkinMeMaybe/SkinMeMaybe.lua"))
+f("SkinMeMaybe")
+local ev,ui=frames[1],frames[2]
+local function fire(event,...) ev:OnEvent(event,...) end
+local function wait(n)
+    for i=1,math.floor(n*20+.5) do
+        time=time+.05; ev:OnUpdate(.05)
+        if ui.shown then ui:OnUpdate(.05) end
+    end
+end
+local function start() combat=true; fire("PLAYER_REGEN_DISABLED") end
+local function stop() combat=false; fire("PLAYER_REGEN_ENABLED") end
+local function take(...)
+    loot={}
+    for _,id in ipairs({...}) do loot[#loot+1]=id;loot[#loot+1]=1 end
+    fire("LOOT_READY");fire("LOOT_OPENED");fire("LOOT_CLOSED");wait(.4)
+end
+local function leave(distance) units={}; near=false; pos=pos+(distance or 11); wait(1) end
+local function spell(e) fire("UNIT_SPELLCAST_"..e,"player","cast",8613) end
+local function cmd(s) SlashCmdList.SKINMEMAYBE(s) end
+fire("ADDON_LOADED","SkinMeMaybe")
+local cases=0
+local function test(name,fn)
+    count,sound,combat,running,coords,pos,near,known,lootable=0,0,false,0,true,100,true,true,false
+    SkinMeMaybeDB.mode="auto";SkinMeMaybeDB.yards=10;SkinMeMaybeDB.sound=true
+    units,skins,loot={mouseover=A},{[A]=true,[B]=true,[C]=true},{}
+    fire("PLAYER_ENTERING_WORLD");fn();cases=cases+1;print("PASS",name)
+end
+test("distance and one shot",function()
+    take(A);wait(4);assert(count==0);leave(9);assert(count==0);leave(1)
+    assert(count==1 and sound==1 and alertText=="Wolf");wait(8);assert(count==1 and not ui.shown)
+end)
+test("walk during combat then wait",function()
+    start();take(A);leave();wait(22);assert(count==0 and sound==0);stop();wait(.5);assert(count==0);wait(.5);assert(count==1)
+end)
+test("return before combat ends",function()
+    take(A);start();leave();pos=100;stop();wait(2);assert(count==0);leave();assert(count==1)
+end)
+test("new combat immediately hides banner",function() take(A);leave();assert(ui.shown);start();assert(not ui.shown) end)
+test("skinned already",function() take(A);spell("START");units={};spell("SUCCEEDED");take(A);leave();assert(count==0) end)
+test("interrupted",function() take(A);spell("START");spell("INTERRUPTED");leave();assert(count==1) end)
+test("multi loot",function() units.nameplate1=B;take(A,B);leave();assert(count==1 and alertText:find("2 skinnable")) end)
+test("skin one of two",function()
+    units.nameplate1=B;take(A,B)
+    fire("UNIT_SPELLCAST_SENT","player","Wolf","cast",8613);spell("START");units.mouseover=B
+    spell("SUCCEEDED");leave();assert(count==1 and alertText=="Boar")
+end)
+test("non skinnable",function() skins[A]=false;take(A);leave();assert(count==0) end)
+test("low skill",function() skins[A]="red";take(A);leave();assert(count==0) end)
+test("no readable tooltip",function() skins[A]="hidden";take(A);leave();assert(count==0) end)
+test("delayed tooltip after loot",function() skins[A]=false;take(A);skins[A]=true;wait(.3);leave();assert(count==1) end)
+test("another player skins visible corpse",function() take(A);skins[A]=false;wait(1.3);leave();assert(count==0) end)
+test("unlooted items remain",function() lootable=true;take(A);leave();assert(count==0) end)
+test("instance movement",function() coords=false;take(A);wait(1);assert(count==0);near=false;running=7;wait(2);assert(count==1) end)
+test("instance return in combat",function() coords=false;take(A);start();running=7;wait(5);running=0;stop();wait(2);assert(count==0) end)
+test("combat-restricted tooltip",function() start();skins[A]="hidden";take(A);wait(25);skins[A]=true;pos=120;near=false;stop();wait(1);assert(count==1) end)
+test("re-enter combat in grace period",function() start();take(A);leave();stop();wait(.3);start();wait(3);assert(count==0);stop();wait(1);assert(count==1) end)
+test("corpse lost during zoning",function() take(A);fire("PLAYER_ENTERING_WORLD");leave();assert(count==0) end)
+test("nearby empty corpse",function() wait(.5);leave();assert(count==1) end)
+test("distant corpse",function() near=false;wait(.5);leave();assert(count==0) end)
+test("non-skinner",function() known=false;fire("SPELLS_CHANGED");take(A);leave();assert(count==0) end)
+test("settings and test",function() cmd("sound");cmd("15");take(A);leave(12);assert(count==0);leave(4);assert(count==1 and sound==0);cmd("test");assert(count==2);start();cmd("test");assert(count==2) end)
+test("clear",function() take(A);cmd("clear");leave();assert(count==0) end)
+test("expiry",function() take(A);start();leave();wait(125);stop();wait(1);assert(count==0) end)
+local ignore=frames[3]
+test("compact ignore button and click-through banner",function()
+    assert(ignore.kind=="Button" and ignore.parent==ui and ignore.text=="Ignore")
+    assert(ignore.mouse and not ui.mouse and ignore.click=="LeftButtonDown")
+    assert(ignore.width==60 and ignore.height==24 and ignore.hitWidth==72 and ignore.hitHeight==36)
+end)
+test("instant dismissal with no repeat",function()
+    take(A);leave();assert(ui.shown);ignore:OnClick("LeftButton");assert(not ui.shown)
+    units.mouseover=A;near=true;take(A);leave();wait(6);assert(count==1 and sound==1)
+end)
+test("ignore a group and preserve a separate pending alert",function()
+    units.nameplate1=B;take(A,B);leave(6)
+    units.mouseover=C;near=true;take(C);leave(5)
+    assert(ui.shown and alertText=="2 skinnable corpses");ignore:OnClick("LeftButton")
+    assert(not ui.shown);leave(6);wait(2);assert(count==2 and ui.shown and alertText=="Vulture")
+end)
+test("ignore preview keeps pending corpse",function()
+    take(A);cmd("test");ignore:OnClick("LeftButton");assert(not ui.shown)
+    leave();assert(ui.shown and count==2 and alertText=="Wolf")
+end)
+print(cases.." checks passed")
+
+assert(SLASH_SKINMEMAYBE1 == "/mskin" and SLASH_SKINMEMAYBE2 == "/skinmemaybe")

@@ -1,0 +1,53 @@
+Skin Me Maybe  |  WoW Forever  |  1.1.0
+
+INSTALL
+
+Close WoW. Extract the SkinMeMaybe folder into
+World of Warcraft\_forever_\Interface\AddOns\
+
+Check that the folder contains the files directly, like this
+AddOns\SkinMeMaybe\SkinMeMaybe.toc
+
+Start Forever and enable Skin Me Maybe on the AddOns screen.
+It has no dependencies. Settings are saved separately for each character.
+
+TRY IT
+
+Type /mskin test out of combat to preview the banner and chime.
+Click Ignore on the right to dismiss the current reminder instantly.
+For a group, this dismisses every corpse in that alert. Other pending
+reminders stay active. The rest of the banner lets clicks pass through.
+Type /mskin to check that the addon says Active on your skinner.
+Loot a skinnable mob and leave it targeted or under the pointer until
+the Skinnable line appears. Walk away without skinning. The default
+distance is 10 yards from where you looted or first noticed the corpse.
+If you are fighting, the reminder waits until combat ends. Moving back
+inside the threshold before combat ends avoids the outdoor reminder.
+
+COMMANDS
+
+You can also use /skinmemaybe in place of /mskin.
+
+/mskin         Show settings and character status
+/mskin test    Preview the banner and sound outside combat
+/mskin 15      Set the reminder distance to 15 yards (range 5 to 40)
+/mskin sound   Toggle the chime, which uses the game's SFX channel
+/mskin clear   Dismiss the banner and forget current corpses
+/mskin auto    Enable only on characters with Skinning (default)
+/mskin on      Enable even if the profession check fails
+/mskin off     Disable tracking and clear reminders
+
+WHAT THE ADDON CAN SEE
+
+It checks loot sources and nearby targeted, hovered or interactable
+corpses. It uses the game's own Skinnable line and skips red skill
+warnings. It cannot verify that you have a knife. If WoW stops exposing
+a corpse before its tooltip confirms skinning, you may miss a reminder.
+If someone else skins it after you lose sight of it, you may still
+get one. A pack of corpses can produce one combined reminder.
+
+The addon uses your position at loot or detection time, so the distance
+is approximate. Where WoW hides coordinates, such as in dungeons, it
+estimates movement from speed. Circling or turning back may count as
+walking away. Tracking ends after two minutes from confirmation, on
+death, or when leaving the world. Nothing is clicked or skinned for you.
