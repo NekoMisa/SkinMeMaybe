@@ -105,8 +105,9 @@ banner:SetScript("OnUpdate", function(self)
     else self:SetAlpha(math.min(1, remaining * 2)) end
 end)
 
-local function show(text)
+local function show(text, preview)
     if inCombat() then return false end
+    banner:SetFrameStrata(preview and "TOOLTIP" or "HIGH")
     heading:SetText("Skin Me Maybe?")
     detail:SetText(text)
     hideAt = GetTime() + 5
@@ -122,10 +123,12 @@ local function reset()
     banner:Hide()
 end
 
+local syncPanel, openPanel
 local function refresh()
     if not db then return end
     active = db.mode == "on" or (db.mode ~= "off" and hasSkinning())
     if not active then reset() end
+    if syncPanel then syncPanel() end
 end
 
 local function idOf(unit)
@@ -319,16 +322,144 @@ local function tick(_, dt)
     end
 end
 
+local function preview()
+    if not show("Young Wolf  (test)", true) then message("Test paused during combat.") end
+end
+
+local function clearReminders()
+    for id in pairs(pending) do finish(id, GetTime()) end
+    banner:Hide()
+    message("Current reminders cleared.")
+end
+
+local function distance(value)
+    return math.max(5, math.min(40, math.floor((tonumber(value) or 10) + .5)))
+end
+
+-- One set of controls for the native AddOns page and the standalone fallback.
+local function registerSettings()
+    if openPanel then return end
+    local panel = CreateFrame("Frame", "SkinMeMaybeOptions", UIParent)
+    panel:Hide()
+    panel.name = "Skin Me Maybe"
+    local function text(font, x, y, value)
+        local t = panel:CreateFontString(nil, "OVERLAY", font)
+        t:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -y)
+        t:SetText(value)
+        return t
+    end
+    local function button(name, title, x, y, w, click)
+        local b = CreateFrame("Button", "SkinMeMaybe"..name, panel, "UIPanelButtonTemplate")
+        b:SetSize(w, 26)
+        b:SetPoint("TOPLEFT", x, -y)
+        b:SetText(title)
+        b:SetScript("OnClick", click)
+        return b
+    end
+    text("GameFontNormalLarge", 22, 22, panel.name)
+    text("GameFontHighlightSmall", 22, 49, "Changes apply immediately to this character.")
+    text("GameFontNormal", 22, 85, "Reminders")
+    local status = text("GameFontHighlight", 264, 85, "")
+    local modes = {}
+    for i, title in ipairs({"Auto", "On", "Off"}) do
+        local mode = title:lower()
+        modes[mode] = button(title, title, 22 + (i-1)*110, 108, 104, function()
+            db.mode = mode
+            refresh()
+        end)
+    end
+    local help = text("GameFontHighlightSmall", 22, 143, "")
+    local hints = {
+        auto = "Only track corpses when you know Skinning.",
+        on = "Track even if WoW cannot detect your profession.",
+        off = "Tracking is off. Pending reminders have been cleared.",
+    }
+
+    text("GameFontNormal", 22, 184, "Reminder distance")
+    local yards = text("GameFontHighlight", 264, 184, "")
+    local slider = CreateFrame("Slider", "SkinMeMaybeDistance", panel, "OptionsSliderTemplate")
+    slider:SetSize(244, 18)
+    slider:SetPoint("TOPLEFT", 62, -216)
+    slider:SetMinMaxValues(5, 40)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    for _, suffix in ipairs({"Low", "High", "Text"}) do
+        local label = slider[suffix] or _G["SkinMeMaybeDistance"..suffix]
+        if label then label:SetText("") end
+    end
+    local function setDistance(value)
+        db.yards = distance(value)
+        syncPanel()
+    end
+    local minus = button("Minus", "-", 22, 212, 30, function() setDistance(db.yards-1) end)
+    local plus = button("Plus", "+", 316, 212, 30, function() setDistance(db.yards+1) end)
+    text("GameFontHighlightSmall", 22, 248, "Walk 5 to 40 yards away. Alerts wait until combat ends.")
+    local sound = CreateFrame("CheckButton", "SkinMeMaybeSound", panel, "UICheckButtonTemplate")
+    sound:SetSize(28, 28)
+    sound:SetPoint("TOPLEFT", 18, -279)
+    sound:SetHitRectInsets(0, -180, 0, 0)
+    text("GameFontHighlight", 49, 286, "Play a reminder chime")
+    sound:SetScript("OnClick", function(self) db.sound = not not self:GetChecked() end)
+    button("Preview", "Preview", 22, 334, 99, preview)
+    button("Clear", "Clear reminders", 126, 334, 128, clearReminders)
+    button("Defaults", "Defaults", 259, 334, 87, function()
+        db.mode, db.yards, db.sound = "auto", 10, true
+        refresh()
+    end)
+    text("GameFontHighlightSmall", 22, 374, "Use /mskin help for chat commands.")
+    local syncing = false
+    syncPanel = function()
+        if not db or not panel:IsVisible() then return end
+        syncing = true
+        for mode, b in pairs(modes) do
+            local title = mode:sub(1,1):upper()..mode:sub(2)
+            b:SetText(mode == db.mode and ("|cffffa4cc[ "..title.." ]|r") or title)
+            b:SetEnabled(mode ~= db.mode)
+        end
+        status:SetText(active and "|cff80eb9dActive|r" or "|cffffaf93Inactive|r")
+        help:SetText(hints[db.mode])
+        yards:SetText(db.yards.." yards")
+        slider:SetValue(db.yards)
+        minus:SetEnabled(db.yards > 5)
+        plus:SetEnabled(db.yards < 40)
+        sound:SetChecked(db.sound)
+        syncing = false
+    end
+    slider:SetScript("OnValueChanged", function(_, value)
+        if not syncing then setDistance(value) end
+    end)
+    panel:SetScript("OnShow", syncPanel)
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory and Settings.OpenToCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        Settings.RegisterAddOnCategory(category)
+        openPanel = function() Settings.OpenToCategory(category:GetID()) end
+    else
+        panel:SetSize(390, 416)
+        panel:SetPoint("CENTER")
+        panel:SetFrameStrata("DIALOG")
+        panel:EnableMouse(true)
+        local bg = panel:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(panel)
+        bg:SetColorTexture(.065, .037, .07, .97)
+        local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", -4, -4)
+        close:SetScript("OnClick", function() panel:Hide() end)
+        if UISpecialFrames then table.insert(UISpecialFrames, "SkinMeMaybeOptions") end
+        openPanel = function() panel:Show() end
+    end
+end
+
 local function handle(_, event, ...)
     local now = GetTime()
     if event == "ADDON_LOADED" then
         if (...) ~= addonName then return end
-        db = SkinMeMaybeDB or {}
+        db = type(SkinMeMaybeDB) == "table" and SkinMeMaybeDB or {}
         SkinMeMaybeDB = db
-        db.yards = tonumber(db.yards) or 10
-        db.mode = db.mode or "auto"
-        if db.sound == nil then db.sound = true end
+        db.yards = distance(db.yards)
+        if db.mode ~= "on" and db.mode ~= "off" then db.mode = "auto" end
+        if type(db.sound) ~= "boolean" then db.sound = true end
         refresh()
+        registerSettings()
     elseif event == "PLAYER_ENTERING_WORLD" then
         reset()
         fighting = UnitAffectingCombat("player")
@@ -398,8 +529,11 @@ SLASH_SKINMEMAYBE1 = "/mskin"
 SLASH_SKINMEMAYBE2 = "/skinmemaybe"
 SlashCmdList.SKINMEMAYBE = function(input)
     local command = input:lower():match("^%s*(.-)%s*$")
-    if command == "test" then
-        if not show("Young Wolf  (test)") then message("Test paused during combat.") end
+    if command == "" or command == "settings" or command == "options" then
+        if inCombat() then message("Open settings after combat.") else openPanel() end
+        return
+    elseif command == "test" then
+        preview()
         return
     elseif command == "on" or command == "off" or command == "auto" then
         db.mode = command
@@ -407,15 +541,14 @@ SlashCmdList.SKINMEMAYBE = function(input)
     elseif command == "sound" then
         db.sound = not db.sound
     elseif command == "clear" then
-        for id in pairs(pending) do finish(id, GetTime()) end
-        banner:Hide()
-        message("Current reminders cleared.")
+        clearReminders()
         return
     elseif command:match("^%d+$") and tonumber(command) >= 5 and tonumber(command) <= 40 then
         db.yards = tonumber(command)
-    else
-        message("/mskin test, sound, 5-40 (yards), auto, on, off, clear")
+    elseif command ~= "status" then
+        message("/mskin opens settings. Commands: status, test, sound, 5-40 (yards), auto, on, off, clear")
     end
+    syncPanel()
     message((active and "Active" or "Inactive") .. " (" .. db.mode .. ")  |  " ..
         db.yards .. " yards  |  Sound " .. (db.sound and "on" or "off"))
 end

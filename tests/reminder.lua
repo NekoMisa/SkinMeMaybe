@@ -5,18 +5,42 @@ local A,B,C="Creature-A","Creature-B","Creature-C"
 local names={[A]="Wolf",[B]="Boar",[C]="Vulture"}
 local function nop() end
 local methods={}
+local widgets, category = {}, nil
+Settings = {
+    RegisterCanvasLayoutCategory=function(panel,name)
+        assert(name=="Skin Me Maybe")
+        return {panel=panel, GetID=function() return 42 end}
+    end,
+    RegisterAddOnCategory=function(c) category=c end,
+    OpenToCategory=function(id) assert(id==42); category.panel:Show() end,
+}
+function methods:SetEnabled(v) self.enabled=v end
+function methods:IsVisible() return self.shown end
+function methods:SetChecked(v) self.checked=v end
+function methods:GetChecked() return self.checked end
+function methods:SetValue(v)
+    self.value=v
+    if self.OnValueChanged then self:OnValueChanged(v) end
+end
 function methods:SetScript(key,value) self[key]=value end
 function methods:CreateTexture() return self end
-function methods:CreateFontString() return self end
+function methods:CreateFontString() if self.frameName=="SkinMeMaybeOptions" then return {SetText=nop,SetPoint=nop} end return self end
 function methods:SetText(t) self.text=t; if self.kind~="Button" then alertText=t end end
 function methods:EnableMouse(enabled) self.mouse=enabled end
 function methods:RegisterForClicks(click) self.click=click end
 function methods:SetSize(w,h) self.width=w;self.height=h end
 function methods:SetHitRectInsets(l,r,t,b) self.hitWidth=self.width-l-r;self.hitHeight=self.height-t-b end
 function methods:Hide() self.shown=false end
-function methods:Show() assert(not combat); self.shown=true; count=count+1 end
+function methods:Show()
+    assert(not combat); self.shown=true
+    if self.frameName=="SkinMeMaybeOptions" then self:OnShow() else count=count+1 end
+end
 function CreateFrame(kind,name,parent)
-    local o=setmetatable({kind=kind,parent=parent},{__index=function(_,k) return methods[k] or nop end})
+    local o=setmetatable({kind=kind,parent=parent,frameName=name or "",shown=false},{__index=function(_,k)
+        if k=="Low" or k=="High" or k=="Text" then return nil end
+        return methods[k] or nop
+    end})
+    if name then widgets[name]=o end
     frames[#frames+1]=o
     return o
 end
@@ -128,6 +152,68 @@ end)
 test("ignore preview keeps pending corpse",function()
     take(A);cmd("test");ignore:OnClick("LeftButton");assert(not ui.shown)
     leave();assert(ui.shown and count==2 and alertText=="Wolf")
+end)
+local function widget(key) return assert(widgets["SkinMeMaybe"..key]) end
+local function click(key)
+    local button=widget(key)
+    assert(button.enabled~=false)
+    button:OnClick()
+end
+test("native settings registration and shortcuts",function()
+    assert(category.panel==widget("Options"))
+    for _,c in ipairs({"","settings","options"}) do
+        cmd(c); assert(category.panel.shown); category.panel:Hide()
+    end
+    cmd("status"); assert(not category.panel.shown)
+end)
+test("mode switching checks profession and clears pending",function()
+    cmd(""); take(A); click("Off"); leave(); assert(count==0)
+    assert(not widget("Off").enabled and SkinMeMaybeDB.mode=="off")
+    known=false; click("Auto"); near=true; units.mouseover=A; take(A); leave(); assert(count==0)
+    click("On"); near=true; units.mouseover=A; take(A); leave(); assert(count==1)
+end)
+test("distance slider, arrows and chat stay in sync",function()
+    cmd(""); local s=widget("Distance"); s:SetValue(17.8); assert(s.value==18)
+    click("Plus"); assert(SkinMeMaybeDB.yards==19)
+    click("Minus"); assert(s.value==18)
+    cmd("40"); assert(s.value==40 and not widget("Plus").enabled)
+    cmd("5"); assert(s.value==5 and not widget("Minus").enabled)
+    cmd("14"); take(A); leave(13); assert(count==0); leave(1); assert(count==1)
+end)
+test("sound checkbox and preview",function()
+    cmd(""); local s=widget("Sound"); assert(s.checked)
+    s:SetChecked(false); click("Sound"); click("Preview"); assert(count==1 and sound==0)
+    cmd("sound"); assert(s.checked); click("Preview"); assert(count==2 and sound==1)
+end)
+test("clear pending from settings",function()
+    cmd(""); take(A); click("Clear"); leave(); assert(count==0)
+end)
+test("restore defaults",function()
+    cmd(""); cmd("sound"); cmd("30"); click("Off"); click("Defaults")
+    assert(widget("Sound").checked and widget("Distance").value==10)
+    assert(SkinMeMaybeDB.mode=="auto" and not widget("Auto").enabled)
+end)
+test("combat blocks settings and preview",function()
+    category.panel:Hide(); start(); cmd(""); click("Preview")
+    assert(not category.panel.shown and count==0 and sound==0); stop()
+end)
+test("preserves saved settings on upgrade",function()
+    SkinMeMaybeDB={mode="on",sound=false,yards=29}
+    fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
+    assert(widget("Distance").value==29 and not widget("On").enabled and not widget("Sound").checked)
+end)
+test("invalid saved settings recover",function()
+    SkinMeMaybeDB={mode="oops",sound=1,yards=88}
+    fire("ADDON_LOADED","SkinMeMaybe"); cmd("")
+    assert(widget("Distance").value==40 and not widget("Auto").enabled and widget("Sound").checked)
+end)
+test("standalone menu without Settings API",function()
+    Settings=nil; UISpecialFrames={}
+    local base=#frames
+    f("SkinMeMaybe"); frames[base+1]:OnEvent("ADDON_LOADED","SkinMeMaybe")
+    cmd(""); assert(widget("Options").shown and UISpecialFrames[1]=="SkinMeMaybeOptions")
+    click("Off"); assert(SkinMeMaybeDB.mode=="off")
+    frames[#frames]:OnClick(); assert(not widget("Options").shown)
 end)
 print(cases.." checks passed")
 

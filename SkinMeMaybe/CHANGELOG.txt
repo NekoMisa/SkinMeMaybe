@@ -1,0 +1,15 @@
+Skin Me Maybe 1.2.0 | WoW Forever
+
+New in 1.2.0
+
+- Open Settings > AddOns > Skin Me Maybe or type /mskin outside combat.
+- Choose Auto, On or Off, set the reminder distance from 5 to 40 yards and toggle the chime.
+- Preview a reminder, clear pending alerts or restore the defaults (Auto, 10 yards, sound on).
+- Your existing per-character settings carry over. Use /mskin status for a quick chat summary or /mskin help for commands.
+
+Also included since 1.0.0 Beta
+
+- 1.1.0 added a compact Ignore button with a larger click area. Press it to dismiss the current reminder immediately, including any corpses grouped in that alert.
+- Other pending reminders stay active. The rest of the banner lets clicks pass through.
+
+The original 1.0.0 Beta introduced distance-based reminders for confirmed skinnable corpses, grouped alerts, the optional chime and combat suppression.

@@ -11,3 +11,5 @@ ignore:
 
 move-folders:
   SkinMeMaybe-Source/SkinMeMaybe: SkinMeMaybe
+
+manual-changelog: SkinMeMaybe/CHANGELOG.txt

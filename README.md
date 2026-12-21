@@ -2,11 +2,11 @@
 
 # Skin Me Maybe
 
-**A skinning reminder for WoW Forever** · v1.1.0 · by Misa
+**A skinning reminder for WoW Forever** · v1.2.0 · by Misa
 
 Looted a wolf, pulled the next pack, and forgot the leather? Skin Me Maybe gives you a quick reminder once you're out of combat and have moved away. It never targets, loots, or skins anything for you.
 
-[**Download Skin Me Maybe v1.1.0**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.1.0.zip)
+[**Download Skin Me Maybe v1.2.0**](https://github.com/NekoMisa/SkinMeMaybe/raw/refs/heads/main/downloads/SkinMeMaybe-1.2.0.zip)
 
 ## Install
 
@@ -23,13 +23,21 @@ Leave a looted creature targeted or under your pointer until the game shows **Sk
 
 If you're in combat, the reminder waits. Several corpses can share a single banner. Click **Ignore** to dismiss the displayed group immediately. Other pending reminders stay active. The rest of the banner lets clicks pass through, and the banner fades after five seconds.
 
+## Settings
+
+Open **Settings → AddOns → Skin Me Maybe** or type `/mskin` outside combat. Choose a tracking mode, adjust the distance with the slider or the + and − buttons, and toggle the chime. Preview shows a sample alert. Clear reminders dismisses the banner and forgets pending corpses. Defaults restores Auto, 10 yards and sound on.
+
+[Read the changelog](SkinMeMaybe/CHANGELOG.txt)
+
 ## Commands
 
 Settings are saved per character. You can also use `/skinmemaybe` in place of `/mskin`.
 
 | Command | What it does |
 | --- | --- |
-| `/mskin` | Show available commands, tracking status, distance, and sound settings. |
+| `/mskin` | Open the settings menu. |
+| `/mskin status` | Show tracking status, distance and sound in chat. |
+| `/mskin help` | List commands. |
 | `/mskin test` | Preview a reminder outside combat and try the Ignore button. |
 | `/mskin 15` | Set the distance to 15 yards. Use any whole number from 5 to 40. |
 | `/mskin sound` | Toggle the chime. It uses the game's sound effects channel and starts enabled. |

@@ -1,4 +1,4 @@
-Skin Me Maybe  |  WoW Forever  |  1.1.0
+Skin Me Maybe  |  WoW Forever  |  1.2.0
 
 INSTALL
 
@@ -17,7 +17,10 @@ Type /mskin test out of combat to preview the banner and chime.
 Click Ignore on the right to dismiss the current reminder instantly.
 For a group, this dismisses every corpse in that alert. Other pending
 reminders stay active. The rest of the banner lets clicks pass through.
-Type /mskin to check that the addon says Active on your skinner.
+Type /mskin or open Settings > AddOns > Skin Me Maybe outside combat.
+Check for Active on your skinner. Choose a mode, adjust the distance
+and toggle the chime. Preview shows a sample alert. Defaults restores
+Auto mode, 10 yards and sound on. Changes apply immediately.
 Loot a skinnable mob and leave it targeted or under the pointer until
 the Skinnable line appears. Walk away without skinning. The default
 distance is 10 yards from where you looted or first noticed the corpse.
@@ -28,7 +31,9 @@ COMMANDS
 
 You can also use /skinmemaybe in place of /mskin.
 
-/mskin         Show settings and character status
+/mskin         Open settings
+/mskin status  Show character status, distance and sound in chat
+/mskin help    List commands
 /mskin test    Preview the banner and sound outside combat
 /mskin 15      Set the reminder distance to 15 yards (range 5 to 40)
 /mskin sound   Toggle the chime, which uses the game's SFX channel
