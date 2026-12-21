@@ -46,8 +46,10 @@ banner:SetPoint("CENTER", UIParent, "CENTER", 0, 155)
 banner:SetFrameStrata("HIGH")
 banner:EnableMouse(false)
 banner:Hide()
+local backdrops={}
 local function rect(x, y, w, h, ...)
     local t = banner:CreateTexture(nil, "BACKGROUND")
+    backdrops[#backdrops+1]=t
     t:SetPoint("TOPLEFT", x, y)
     t:SetSize(w, h)
     t:SetColorTexture(...)
@@ -92,32 +94,176 @@ hover:SetColorTexture(1, .56, .74, .22)
 local caption = ignore:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 caption:SetPoint("CENTER")
 caption:SetText("Ignore")
-ignore:SetScript("OnClick", function()
-    -- The displayed corpses were already retired by finish() when shown.
-    -- Leave any other corpses waiting for their own reminder alone.
-    banner:Hide()
+local media = "Interface\\AddOns\\"..addonName.."\\Media\\"
+local names = {"Classic WoW","Neko Bell","Magical Sparkle","Coin Drop","Soft Chime","Water Drop","Arcane Ping","Kitty Pop"}
+local files = {false,"Bell","Sparkle","Coin","Chime","Drop","Ping","Pop"}
+local channels = {"SFX","Master","Dialog"}
+local styles = {"Classic","Text","Icon","Misa"}
+local last, ready, moving = nil, 0, false
+local function limit(n,a,b,d)
+    return math.max(a,math.min(b,math.floor(tonumber(n) or d)))
+end
+local function setup(reset)
+    local p = not reset and db.display
+    if type(p) ~= "table" then p={} end
+    db.display=p
+    p.style=limit(p.style,1,4,1)
+    p.size=limit(p.size,60,160,100)
+    p.opacity=limit(p.opacity,20,100,100)
+    p.tone=limit(p.tone,1,9,1)
+    p.channel=limit(p.channel,1,3,1)
+    p.delay=limit(p.delay,0,30,0)
+    p.pool=type(p.pool)=="table" and p.pool or {}
+    p.x,p.y=tonumber(p.x) or 0,tonumber(p.y) or 155
+    last,ready=nil,0
+end
+local function play(test)
+    if not db.sound or inCombat() or (not test and GetTime()<ready) then return end
+    local p=db.display
+    local i=p.tone
+    if i==9 then
+        local list={}
+        for k=1,#names do
+            if p.pool[k]~=false and k~=last then list[#list+1]=k end
+        end
+        i=#list>0 and list[math.random(#list)] or last
+        if not i or p.pool[i]==false then return end
+    end
+    last=i
+    if not test then ready=GetTime()+p.delay end
+    local channel=channels[p.channel]
+    if i==1 then PlaySound((SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081,channel)
+    else PlaySoundFile(media..files[i]..".mp3",channel) end
+end
+local mascot=banner:CreateTexture(nil,"ARTWORK")
+mascot:SetTexture(media.."Misa.tga")
+mascot:SetSize(128,128)
+mascot:SetPoint("RIGHT",banner,"LEFT",40,0)
+local function outlined(region, enabled)
+    local font, size = region:GetFont()
+    if font then region:SetFont(font, size, enabled and "OUTLINE" or "") end
+end
+local lines={"Skin me, maybe?","Psst! Free leather!","One more hide?","Forgot something, nya?"}
+banner:SetMovable(true)
+banner:SetClampedToScreen(true)
+banner:RegisterForDrag("LeftButton")
+local function place()
+    local p=db.display
+    banner:SetScale(p.size/100)
+    banner:ClearAllPoints()
+    banner:SetPoint("CENTER",UIParent,"CENTER",p.x*100/p.size,p.y*100/p.size)
+end
+local function lock()
+    if moving then
+        banner:StopMovingOrSizing()
+        banner:EnableMouse(false)
+        moving=false
+    end
+end
+banner:SetScript("OnHide",lock)
+banner:SetScript("OnDragStart",function(self) if moving then self:StartMoving() end end)
+banner:SetScript("OnDragStop",function(self)
+    if not moving then return end
+    self:StopMovingOrSizing()
+    local x,y=self:GetCenter()
+    local cx,cy=UIParent:GetCenter()
+    local p=db.display
+    p.x,p.y=x*p.size/100-cx,y*p.size/100-cy
+    lock()
+    place()
+    self:Hide()
 end)
+local function positionDismiss()
+    if db.display.style ~= 4 then return end
+    -- Labels start 44 units from the left and are clipped at 204.
+    local width = math.min(204, math.max(heading:GetStringWidth() or 0, detail:GetStringWidth() or 0))
+    ignore:ClearAllPoints()
+    ignore:SetPoint("LEFT",banner,"LEFT",44+width+7,0)
+end
 
-local hideAt = 0
-banner:SetScript("OnUpdate", function(self)
-    local remaining = hideAt - GetTime()
-    if remaining <= 0 or inCombat() then self:Hide()
-    else self:SetAlpha(math.min(1, remaining * 2)) end
+local function layout()
+    local s=db.display.style
+    local cat=s==4
+    banner:SetSize(s==3 and 52 or 356,cat and 128 or 66)
+    banner:SetClampRectInsets(cat and -88 or 0,0,cat and 22 or 0,cat and -10 or 0)
+    place()
+    for _,t in ipairs(backdrops) do t:SetShown(s==1) end
+    mascot:SetShown(cat)
+    detail:SetTextColor(1,cat and 1 or .91,cat and 1 or .94)
+    border:SetShown(not cat)
+    fill:SetShown(not cat)
+    hover:SetShown(not cat)
+    outlined(caption,cat)
+    icon:SetShown(s==1 or s==3)
+    icon:ClearAllPoints()
+    icon:SetPoint("LEFT",s==3 and 5 or 14,0)
+    heading:SetShown(s~=3)
+    detail:SetShown(s~=3)
+    for _,f in ipairs({heading,detail}) do
+        f:ClearAllPoints()
+        f:SetPoint("LEFT",s==2 and 18 or cat and 44 or 70,f==heading and 10 or -11)
+        outlined(f,cat)
+        f:SetShadowOffset(1,-1)
+    end
+    ignore:ClearAllPoints()
+    ignore:SetPoint("RIGHT",s==3 and 0 or -12,s==3 and 19 or 0)
+    ignore:SetSize(cat and 24 or s==3 and 18 or 60,s==3 and 18 or 24)
+    if cat then caption:SetTextColor(1,.82,.86) else caption:SetTextColor(1,1,1) end
+    caption:SetText(cat and "×" or s==3 and "x" or moving and "Done" or "Ignore")
+    heading:SetText(moving and "Drag to move" or cat and lines[math.random(#lines)] or "Skin Me Maybe?")
+end
+local hideAt, appeared, animate = 0, 0, false
+local shownID, happy
+-- Six hand-picked poses in a 4 by 2 texture. Only change UVs on transitions.
+local currentPose
+local function pose(t)
+    local frame = 4
+    if animate then
+        local phase = t % 2.4
+        if happy then frame = 6
+        elseif phase < .10 then frame = 1
+        elseif phase < .18 then frame = 2
+        elseif phase < .26 then frame = 3
+        elseif phase >= 1.12 and phase < 1.25 then frame = 5
+        elseif phase >= 2.31 then frame = 2
+        elseif phase >= 2.22 then frame = 3 end
+    end
+    if currentPose == frame then return end
+    currentPose = frame
+    local x,y = (frame-1)%4/4, math.floor((frame-1)/4)/2
+    mascot:SetTexCoord(x,x+.25,y,y+.5)
+end
+banner:SetScript("OnUpdate",function(self)
+    local remaining=hideAt-GetTime()
+    if animate then pose(GetTime()-appeared) end
+    if inCombat() or remaining<=0 then self:Hide()
+    else self:SetAlpha(db.display.opacity/100*math.min(1,remaining*2)) end
 end)
-
-local function show(text, preview)
+local displayed
+local function show(text,preview,drag)
     if inCombat() then return false end
+    displayed=nil
+    lock()
+    moving=drag or false
+    banner:EnableMouse(moving)
     banner:SetFrameStrata(preview and "TOOLTIP" or "HIGH")
-    heading:SetText("Skin Me Maybe?")
+    shownID,happy=nil,false
+    layout()
+    appeared=GetTime()
+    animate=db.display.style==4 and db.display.motion~=false and not moving
+    pose(0)
     detail:SetText(text)
-    hideAt = GetTime() + 5
-    banner:SetAlpha(1)
+    positionDismiss()
+    hideAt=GetTime()+(moving and 60 or 5)
+    banner:SetAlpha(db.display.opacity/100)
     banner:Show()
-    if db.sound then PlaySound((SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "SFX") end
+    if not moving then play(preview) end
     return true
 end
 
+local clearPins
 local function reset()
+    clearPins()
     pending, ignored = {}, {}
     casting, lootUntil, quietUntil, nextAlert, scanAfter = nil, 0, 0, 0, 0
     banner:Hide()
@@ -142,6 +288,103 @@ local function position()
         return x, y, map
     end
 end
+
+-- Local minimap overlay. Each alert retains its own set of source GUIDs.
+local spots, pool = {}, {}
+local visiblePins=0
+local function hidePins(first)
+    for i=first or 1,visiblePins do
+        pool[i][1]:Hide()
+        pool[i][2]:Hide()
+    end
+    visiblePins=(first or 1)-1
+end
+clearPins=function()
+    spots, displayed = {}, nil
+    hidePins()
+end
+local function drawPin(index,x,y)
+    local pair=pool[index]
+    if not pair then
+        pair={}
+        for layer=1,2 do
+            local t=Minimap:CreateTexture(nil,"OVERLAY",nil,layer+4)
+            local size=layer==1 and 8 or 5
+            t:SetSize(size,size)
+            t:SetRotation(math.pi/4)
+            if layer==1 then t:SetColorTexture(.09,.03,.06,1)
+            else t:SetColorTexture(1,.32,.65,1) end
+            pair[layer]=t
+        end
+        pool[index]=pair
+    end
+    for _,t in ipairs(pair) do
+        t:ClearAllPoints()
+        t:SetPoint("CENTER",Minimap,"CENTER",x,y)
+        t:Show()
+    end
+end
+local outside={466.667,400,333.333,266.667,200,133.333}
+local inside={300,240,180,120,80,50}
+local function radius()
+    local r=read(C_Minimap and C_Minimap.GetViewRadius)
+    if type(r)=="number" and r>0 then return r end
+    local z=read(Minimap.GetZoom,Minimap)
+    if type(z)~="number" then return end
+    local diameters=read(IsIndoors) and inside or outside
+    if diameters[z+1] then return diameters[z+1]/2 end
+end
+local function updatePins(now)
+    if not next(spots) then hidePins(); return end
+    for id,r in pairs(spots) do
+        if now>=r.untilTime then spots[id]=nil end
+    end
+    if not Minimap or inCombat() then hidePins(); return end
+    local north,west,map=position()
+    local r=radius()
+    local width=read(Minimap.GetWidth,Minimap)
+    local height=read(Minimap.GetHeight,Minimap)
+    local rotating=read(C_CVar and C_CVar.GetCVar or GetCVar,"rotateMinimap")=="1"
+    local angle=0
+    if rotating then angle=read(GetPlayerFacing) end
+    if not north or not r or not width or not height or not angle then hidePins(); return end
+    local c,s=math.cos(angle),math.sin(angle)
+    local used=0
+    for id,spot in pairs(spots) do
+        if map~=spot.map then spots[id]=nil
+        else
+            -- UnitPosition increases north and west. Screen axes are east and north.
+            local east,up=west-spot.y,spot.x-north
+            local x=(east*c+up*s)/r
+            local y=(up*c-east*s)/r
+            local d=math.sqrt(x*x+y*y)
+            local limit=math.max(0,1-14/math.min(width,height))
+            if d>limit then x,y=x*limit/d,y*limit/d end
+            used=used+1
+            drawPin(used,x*width/2,y*height/2)
+        end
+    end
+    hidePins(used+1)
+end
+local function markAlert(ids,now)
+    displayed=nil
+    if not db.minimap then return end
+    displayed=ids
+    for _,id in ipairs(ids) do
+        local r=pending[id]
+        if r and r.x then spots[id]={x=r.x,y=r.y,map=r.map,untilTime=now+30} end
+    end
+    updatePins(now)
+end
+
+ignore:SetScript("OnClick",function()
+    if displayed then
+        for _,id in ipairs(displayed) do spots[id]=nil end
+        displayed=nil
+        updatePins(GetTime())
+    end
+    banner:Hide()
+end)
 
 -- Each loot source gets a separate watch. No reminder until the client's
 -- own leather line has actually been seen on this individual corpse.
@@ -284,6 +527,7 @@ local function tick(_, dt)
     for id, expiry in pairs(ignored) do
         if now >= expiry then ignored[id] = nil end
     end
+    if next(spots) then updatePins(now) end
     if not next(pending) then return end
     local blocked = inCombat() or casting or now < lootUntil or now < quietUntil
         or now < nextAlert or UnitIsDeadOrGhost("player")
@@ -317,6 +561,8 @@ local function tick(_, dt)
     if #due == 0 then return end
     if #due > 1 then example = #due .. " skinnable corpses" end
     if show(example) then
+        if animate and #due==1 then shownID=due[1] end
+        markAlert(due,now)
         nextAlert = now + 2.5
         for _, id in ipairs(due) do finish(id, now) end
     end
@@ -327,6 +573,7 @@ local function preview()
 end
 
 local function clearReminders()
+    clearPins()
     for id in pairs(pending) do finish(id, GetTime()) end
     banner:Hide()
     message("Current reminders cleared.")
@@ -357,7 +604,7 @@ local function registerSettings()
         return b
     end
     text("GameFontNormalLarge", 22, 22, panel.name)
-    text("GameFontHighlightSmall", 22, 49, "Changes apply immediately to this character.")
+
     text("GameFontNormal", 22, 85, "Reminders")
     local status = text("GameFontHighlight", 264, 85, "")
     local modes = {}
@@ -396,17 +643,127 @@ local function registerSettings()
     text("GameFontHighlightSmall", 22, 248, "Walk 5 to 40 yards away. Alerts wait until combat ends.")
     local sound = CreateFrame("CheckButton", "SkinMeMaybeSound", panel, "UICheckButtonTemplate")
     sound:SetSize(28, 28)
-    sound:SetPoint("TOPLEFT", 18, -279)
+    sound:SetPoint("TOPLEFT", 18, -274)
     sound:SetHitRectInsets(0, -180, 0, 0)
-    text("GameFontHighlight", 49, 286, "Play a reminder chime")
+    text("GameFontHighlight", 49, 281, "Play a reminder chime")
     sound:SetScript("OnClick", function(self) db.sound = not not self:GetChecked() end)
+    local pin=CreateFrame("CheckButton","SkinMeMaybeMinimap",panel,"UICheckButtonTemplate")
+    pin:SetSize(28,28)
+    pin:SetPoint("TOPLEFT",18,-303)
+    pin:SetHitRectInsets(0,-298,0,0)
+    text("GameFontHighlight",49,310,"Mark loot spots on minimap (30 sec)")
+    pin:SetScript("OnClick",function(self)
+        db.minimap=not not self:GetChecked()
+        if not db.minimap then clearPins() end
+    end)
     button("Preview", "Preview", 22, 334, 99, preview)
     button("Clear", "Clear reminders", 126, 334, 128, clearReminders)
     button("Defaults", "Defaults", 259, 334, 87, function()
+        db.minimap=false
+        clearPins()
+        setup(true)
+        banner:Hide()
         db.mode, db.yards, db.sound = "auto", 10, true
         refresh()
     end)
     text("GameFontHighlightSmall", 22, 374, "Use /mskin help for chat commands.")
+    local main=panel
+    local page=CreateFrame("Frame",nil,main)
+    page:SetAllPoints(main)
+    page:EnableMouse(true)
+
+    page:SetFrameLevel(main:GetFrameLevel()+10)
+    local shade=page:CreateTexture(nil,"BACKGROUND")
+    shade:SetAllPoints(page)
+    shade:SetColorTexture(.058,.04,.07,1)
+    page:Hide()
+    local update
+    button("Customize","Display & sounds",22,45,165,function() page:Show(); update() end)
+    panel=page
+    text("GameFontNormalLarge",22,18,"Display & sounds")
+    button("Back","Back",278,12,70,function() page:Hide() end)
+    local motion=button("Motion","",182,12,92,function()
+        db.display.motion=db.display.motion==false
+        update()
+        if db.display.style==4 then preview() end
+    end)
+    local rows={}
+    local function choice(name,title,x,y,w,fn)
+        local b=button(name,title,x,y,w,fn)
+        rows[#rows+1]={b,title}
+        return b
+    end
+    for i,title in ipairs(styles) do
+        choice("Style"..i,title,20+(i-1)*83,48,81,function()
+            db.display.style=i
+            update()
+            preview()
+        end)
+    end
+    button("Move","Drag to move",20,80,120,function() show("Release to save",true,true) end)
+    button("Center","Reset position",142,80,116,function()
+        db.display.x,db.display.y=0,155
+        preview()
+    end)
+    button("Test","Preview",260,80,90,preview)
+    local labels={}
+    local function step(key,title,x,y,a,b,delta,unit)
+        labels[key]={text("GameFontHighlight",x+26,y+6,""),title,unit}
+        for _,sign in ipairs({-1,1}) do
+            button(key..(sign<0 and "Down" or "Up"),sign<0 and "-" or "+",x+(sign<0 and 0 or 137),y,24,function()
+                local p=db.display
+                p[key]=limit(p[key]+sign*delta,a,b,a)
+                update()
+                if key~="delay" then show("Preview",true) end
+            end)
+        end
+    end
+    step("size","Size",20,114,60,160,10,"%")
+    step("opacity","Opacity",189,114,20,100,10,"%")
+    text("GameFontNormal",22,156,"Notification sound")
+    local channel=button("Channel","",189,150,161,function()
+        db.display.channel=db.display.channel%3+1
+        update()
+    end)
+    local options={}
+    for i=1,10 do
+        local title=names[i] or (i==9 and "Random" or "Off")
+        options[i]=button("Tone"..i,title,20+((i-1)%2)*169,182+math.floor((i-1)/2)*29,161,function()
+            local p=db.display
+            if db.sound and p.tone==9 and i<=8 then
+                p.pool[i]=p.pool[i]==false
+                local any=false
+                for k=1,8 do if p.pool[k]~=false then any=true end end
+                if not any then p.pool[i]=true end
+            else
+                db.sound=i~=10
+                if i~=10 then p.tone=(i==9 and p.tone==9) and 1 or i end
+            end
+            syncPanel()
+            update()
+        end)
+    end
+    local hint=text("GameFontHighlightSmall",22,333,"")
+    step("delay","Cooldown",20,360,0,30,1,"s")
+    button("Listen","Play sound",189,360,161,function() play(true) end)
+    update=function()
+        local p=db.display
+        motion:SetText(p.motion==false and "Still" or "Motion")
+        motion:SetEnabled(p.style==4)
+        for i,r in ipairs(rows) do r[1]:SetEnabled(i~=p.style) end
+        for k,r in pairs(labels) do r[1]:SetText(r[2].." "..p[k]..r[3]) end
+        channel:SetText("Channel: "..channels[p.channel])
+        local random=db.sound and p.tone==9
+        for i,b in ipairs(options) do
+            local selected=db.sound and (i==p.tone or (random and i<=8 and p.pool[i]~=false)) or (not db.sound and i==10)
+            local title=names[i] or (i==9 and "Random" or "Off")
+            b:SetText(selected and "|cffffa4cc[ "..title.." ]|r" or title)
+        end
+        hint:SetText(random and "Pick sounds to include. Click Random again to exit." or "Select Random to mix sounds. Off keeps visual alerts.")
+    end
+    panel=main
+    panel:SetScript("OnHide",function() page:Hide() end)
+
     local syncing = false
     syncPanel = function()
         if not db or not panel:IsVisible() then return end
@@ -423,6 +780,8 @@ local function registerSettings()
         minus:SetEnabled(db.yards > 5)
         plus:SetEnabled(db.yards < 40)
         sound:SetChecked(db.sound)
+        pin:SetChecked(db.minimap)
+        update()
         syncing = false
     end
     slider:SetScript("OnValueChanged", function(_, value)
@@ -455,6 +814,8 @@ local function handle(_, event, ...)
         if (...) ~= addonName then return end
         db = type(SkinMeMaybeDB) == "table" and SkinMeMaybeDB or {}
         SkinMeMaybeDB = db
+        db.minimap=db.minimap==true
+        setup(false)
         db.yards = distance(db.yards)
         if db.mode ~= "on" and db.mode ~= "off" then db.mode = "auto" end
         if type(db.sound) ~= "boolean" then db.sound = true end
@@ -470,6 +831,7 @@ local function handle(_, event, ...)
         refresh()
     elseif event == "PLAYER_REGEN_DISABLED" then
         fighting = true
+        hidePins()
         banner:Hide()
     elseif event == "PLAYER_REGEN_ENABLED" then
         fighting = false
@@ -504,7 +866,14 @@ local function handle(_, event, ...)
             local id = (not sent and casting and casting.id) or skinTarget(name)
             casting = { id=id, untilTime=now+8 }
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-            finish((casting and casting.id) or skinTarget(), now)
+            local id=(casting and casting.id) or skinTarget()
+            if id and id==shownID and banner:IsVisible() and now<hideAt and not inCombat() then
+                shownID,happy,appeared,hideAt=nil,true,now,now+1.1
+                heading:SetText("Nice work, nya!")
+                positionDismiss()
+            end
+            if id and spots[id] then spots[id]=nil; updatePins(now) end
+            finish(id, now)
             casting, quietUntil = nil, now + .5
         else
             -- Failed or interrupted skins should still produce reminders.
