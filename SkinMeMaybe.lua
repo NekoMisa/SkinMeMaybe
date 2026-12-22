@@ -140,7 +140,7 @@ local function setup(reset)
     p.lastBuddy=limit(p.lastBuddy,1,4,1)
     p.modelSize=limit(p.modelSize,72,160,128)
     p.turn=limit(p.turn,-180,180,0)
-    p.filter=limit(p.filter,1,3,1)
+    p.filter=nil -- Retire the beta 1 preference.
     p.portrait=p.portrait==true
     p.bubble=p.bubble~=false
     p.duration=limit(p.duration,3,30,5)
@@ -506,7 +506,7 @@ local clearPins
 local function reset()
     ext.live={}
     clearPins()
-    pending, ignored, ext.group = {}, {}, {}
+    pending, ignored = {}, {}
     casting, lootUntil, quietUntil, nextAlert, scanAfter = nil, 0, 0, 0, 0
     banner:Hide()
 end
@@ -660,32 +660,10 @@ local function finish(id, now)
     ignored[id] = now + 180
 end
 
--- Group mode needs positive evidence of participation while the mob is alive.
--- Never treat a missing or restricted tap result as permission.
-ext.group={}
-function ext.observe(unit,id,now)
-    if db.display.filter~=3 or not read(IsInGroup) or read(UnitIsDead,unit)~=false then return end
-    if read(UnitIsTapDenied,unit)~=false or (ext.group[id] or 0)>now+116 then return end
-    local raid=read(IsInRaid)
-    local n=read(GetNumGroupMembers) or 0
-    for i=0,(raid and n or math.max(0,n-1)) do
-        local member=i==0 and "player" or (raid and "raid" or "party")..i
-        if type((read(UnitThreatSituation,member,unit)))=="number" then
-            ext.group[id]=now+120
-            return
-        end
-    end
-end
 local function inspect(unit, id, now)
-    if ext.live[id] or ignored[id] then return end
-    if not read(UnitIsDead,unit) then ext.observe(unit,id,now); return end
-    local filter=db.display.filter
-    if filter~=1 and read(UnitIsTapDenied,unit)==true then pending[id]=nil; return end
+    if ext.live[id] or ignored[id] or not read(UnitIsDead,unit) then return end
     local record = pending[id]
     if not record then
-        if filter==2 then return end
-        if filter==3 and (not read(IsInGroup) or (ext.group[id] or 0)<=now
-            or read(UnitIsTapDenied,unit)~=false) then return end
         -- Empty corpses and group loot may not yield an item source.
         -- Do not start a watch on a distant target or mouseover.
         if inCombat() or not read(CheckInteractDistance, unit, 3) then return end
@@ -784,7 +762,6 @@ local function isSkin(id)
 end
 
 local function scan(now)
-    for id,expiry in pairs(ext.group) do if expiry<=now then ext.group[id]=nil end end
     for _, unit in ipairs(tokens) do
         local id = idOf(unit)
         if id then inspect(unit, id, now) end
@@ -865,6 +842,16 @@ function ext.tick(now)
     end
 end
 
+-- For a confirmed skinnable corpse, accept accessible loot or an empty corpse.
+-- Keep unknown results pending until we get a clear answer or the watch expires.
+local function lootAllowsReminder(id,r,now)
+    if r.retryLoot and now<r.retryLoot then return false end
+    local hasLoot,canLoot=read(CanLootUnit,id)
+    if (hasLoot==true and canLoot==true) or (hasLoot==false and canLoot==false) then return true end
+    r.retryLoot=now+.5
+    return false
+end
+
 local function tick(_, dt)
     if not active then return end
     elapsed = elapsed + dt
@@ -901,7 +888,7 @@ local function tick(_, dt)
                 d2 = r.path^2
             end
             if not blocked and r.ready and not r.missing and d2 and d2 >= db.yards^2
-                and now - r.seen >= .5 and not read(CanLootUnit, id) then
+                and now - r.seen >= .5 and lootAllowsReminder(id,r,now) then
                 if r.x and db.display.range>0 and d2>math.max(db.display.range,db.yards+1)^2 then
                     finish(id,now)
                 elseif not r.x and stillClose(id) then
@@ -1429,22 +1416,13 @@ local function registerSettings()
     end)
     text("GameFontHighlightSmall",22,160,"Preview your current gear. Some forms may look different.")
     text("GameFontHighlightSmall",22,180,"Expressive waves, points and sleeps after 10 seconds.")
-    text("GameFontNormalLarge",22,217,"Corpse filter")
-    local filters={}
-    for i,name in ipairs({"All skinnable","My loot only","My group"}) do
-        filters[i]=button("Filter"..i,name,20+(i-1)*111,251,109,function()
-            if db.display.filter~=i then
-                reset()
-                db.display.filter=i
-                update()
-            end
-        end)
-    end
-    text("GameFontHighlightSmall",22,294,"All skinnable uses the usual nearby tooltip check.")
-    text("GameFontHighlightSmall",22,317,"My loot only can miss empty corpses.")
-    text("GameFontHighlightSmall",22,340,"My group adds observed group fights when tap data")
-    text("GameFontHighlightSmall",22,357,"is available. Unseen kills may be missed.")
-    text("GameFontNormal",22,386,"Switching filters clears current reminders.")
+    text("GameFontNormalLarge",22,217,"Loot check")
+    text("GameFontHighlightSmall",22,254,"Get a reminder if you can loot the corpse or it is empty.")
+    text("GameFontHighlightSmall",22,276,"Loot reserved for someone else stays quiet. If status is")
+    text("GameFontHighlightSmall",22,294,"unknown, you may miss a reminder.")
+    text("GameFontNormal",22,333,"Try it with a friend")
+    text("GameFontHighlightSmall",22,356,"Compare your loot, a friend's loot and an empty corpse.")
+    text("GameFontHighlightSmall",22,375,"Check if you can skin each one when the alert appears.")
     button("PlayerTest","Preview character",20,429,161,usePlayer)
     button("LabDone","Done",189,429,161,function() lab:Hide() end)
     local function syncLab(p)
@@ -1453,7 +1431,6 @@ local function registerSettings()
         view:SetText(p.portrait and "Portrait" or "Full body")
         bubble:SetText(p.bubble and "Bubble on" or "Bubble off")
         reaction:SetText(({"Basic","Animated","Expressive"})[p.personality])
-        for i,b in ipairs(filters) do b:SetEnabled(i~=p.filter) end
         for b,key in pairs(steppers) do
             if key=="modelSize" or key=="turn" then b:SetEnabled(on) end
         end
@@ -1558,7 +1535,7 @@ local function registerSettings()
         text("GameFontNormalLarge",20,18,"Skin Me Maybe  |  1.5 Beta")
         text("GameFontHighlight",20,50,"Try your own WoW character as the reminder!")
         text("GameFontHighlightSmall",20,76,"Hold Alt and left-drag a reminder to move it.")
-        text("GameFontHighlightSmall",20,95,"Open /mskin > Beta options for models and loot filters.")
+        text("GameFontHighlightSmall",20,95,"Open /mskin > Beta options for models and the loot check.")
         button("WelcomeSettings","Settings",18,125,110,function() box:Hide(); openSettings() end)
         button("WelcomeList","Beta options",133,125,137,function()
             box:Hide()

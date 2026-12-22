@@ -1,3 +1,11 @@
+Skin Me Maybe 1.5.0-beta.2 | WoW Forever
+
+- Removed the ownership filters. Skinnable corpses from any player can qualify.
+- Remind on loot you can take and on empty skinnable corpses. Wait when
+  loot is unavailable to you.
+  Unavailable loot status is retried while the corpse is tracked.
+- My Character and its preview controls remain in /mskin > Beta options.
+
 Skin Me Maybe 1.5.0-beta.1 | WoW Forever
 
 - Open /mskin > Beta options to preview My Character, a 3D companion

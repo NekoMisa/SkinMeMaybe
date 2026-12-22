@@ -143,7 +143,7 @@ test("low skill",function() skins[A]="red";take(A);leave();assert(count==0) end)
 test("no readable tooltip",function() skins[A]="hidden";take(A);leave();assert(count==0) end)
 test("delayed tooltip after loot",function() skins[A]=false;take(A);skins[A]=true;wait(.3);leave();assert(count==1) end)
 test("another player skins visible corpse",function() take(A);skins[A]=false;wait(1.3);leave();assert(count==0) end)
-test("unlooted items remain",function() lootable=true;take(A);leave();assert(count==0) end)
+test("own remaining loot allows a reminder",function() lootable=true;take(A);leave();assert(count==1) end)
 test("instance movement",function() coords=false;take(A);wait(1);assert(count==0);near=false;running=7;wait(2);assert(count==1) end)
 test("instance return in combat",function() coords=false;take(A);start();running=7;wait(5);running=0;stop();wait(2);assert(count==0) end)
 test("combat-restricted tooltip",function() start();skins[A]="hidden";take(A);wait(25);skins[A]=true;pos=120;near=false;stop();wait(1);assert(count==1) end)
@@ -565,31 +565,35 @@ test("model failure keeps alert functional",function()
     failModel=false;click("PlayerTest");assert(model.shown)
     click("LabBack");click("Defaults")
 end)
-test("my loot only ignores nearby strangers",function()
-    click("Lab");click("Filter2");wait(.6);leave();assert(count==0)
-    units.mouseover=B;near=true;take(B);leave();assert(count==1)
-    click("LabBack");click("Defaults")
+local normalLoot=CanLootUnit
+test("unavailable status retries before reminding",function()
+    CanLootUnit=function() return nil,false end
+    take(A);leave();assert(count==0 and sound==0)
+    CanLootUnit=normalLoot;wait(1);assert(count==1 and sound==1)
 end)
-test("tap denied is excluded by strict filter",function()
-    click("Lab");click("Filter2");UnitIsTapDenied=function() return true end
-    take(A);leave();assert(count==0)
-    UnitIsTapDenied=nil;click("LabBack");click("Defaults")
+test("other player's remaining loot blocks even without permission",function()
+    CanLootUnit=function() return true,false end
+    wait(.6);leave();assert(count==0)
+    CanLootUnit=normalLoot;wait(1);assert(count==1)
 end)
-test("observed group fight qualifies without a personal loot source",function()
-    click("Lab");click("Filter3")
-    local old=UnitIsDead
-    IsInGroup=function() return true end
-    GetNumGroupMembers=function() return 2 end
-    UnitIsTapDenied=function() return false end
-    UnitThreatSituation=function(member) if member=="party1" then return 1 end end
-    UnitIsDead=function() return false end
-    wait(.5);UnitIsDead=old;wait(.5);leave();assert(count==1)
-    IsInGroup=nil;UnitIsTapDenied=nil;GetNumGroupMembers=nil;UnitThreatSituation=nil
-    click("LabBack");click("Defaults")
+test("unavailable API and error leave the corpse pending until expiry",function()
+    CanLootUnit=nil;take(A);leave();assert(count==0)
+    CanLootUnit=function() error("restricted") end
+    wait(122);CanLootUnit=normalLoot;wait(1);assert(count==0)
 end)
-test("unknown group ownership is skipped",function()
-    click("Lab");click("Filter3");wait(.5);leave();assert(count==0)
-    click("Filter1");click("LabBack");click("Defaults")
+test("contradictory loot permission defers the reminder",function()
+    CanLootUnit=function() return false,true end
+    take(A);leave();assert(count==0);CanLootUnit=normalLoot
+end)
+test("each corpse checks loot independently",function()
+    CanLootUnit=function(id) if id==B then return nil end return false,false end
+    units.nameplate1=B;take(A,B);leave();assert(count==1 and alertText=="Wolf")
+    CanLootUnit=normalLoot;wait(3);assert(count==2 and alertText=="Boar")
+end)
+test("old filter is retired and does not block another player's corpse",function()
+    SkinMeMaybeDB.display.filter=2;fire("ADDON_LOADED","SkinMeMaybe")
+    assert(SkinMeMaybeDB.display.filter==nil and not widgets.SkinMeMaybeFilter2)
+    wait(.6);leave();assert(count==1)
 end)
 test("expressive preview sleeps, live alert uses normal duration",function()
     click("Lab");click("Player");click("React");wait(10.3)
@@ -603,6 +607,17 @@ test("character celebrates a matching skin and reacts to dismissal",function()
     assert(model.anim==68);wait(2);units.mouseover=B;near=true;take(B);leave()
     frames[3]:OnClick();wait(.2);assert(model.anim==77);wait(1);assert(not ui.shown)
     click("Defaults")
+end)
+test("own unlooted skinnable corpse before opening loot",function()
+    lootable=true;wait(.7);leave();assert(count==1 and sound==1)
+end)
+test("lootable non-skinnable corpse stays quiet",function()
+    lootable=true;skins[A]=false;wait(.7);leave();assert(count==0)
+end)
+test("mixed loot rights in a pack",function()
+    CanLootUnit=function(id) if id==A then return true,true else return true,false end end
+    units.nameplate1=B;take(A,B);leave();assert(count==1 and alertText=="Wolf")
+    CanLootUnit=normalLoot;wait(3);assert(count==2 and alertText=="Boar")
 end)
 test("standalone menu without Settings API",function()
     Settings=nil; UISpecialFrames={}

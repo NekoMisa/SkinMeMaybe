@@ -1,4 +1,4 @@
-Skin Me Maybe  |  WoW Forever  |  1.5.0-beta.1
+Skin Me Maybe  |  WoW Forever  |  1.5.0-beta.2
 
 Your 1.3.x and 1.4.0 preferences carry over.
 Animated Misa and all seven custom tones in Random start enabled.
@@ -11,10 +11,11 @@ controls select the character. Restore mascot returns to a 2D companion.
 Gear and form changes refresh the visible model. Some forms or races
 may not support every emote. The Expressive character preview lasts 12 seconds so you can see sleep.
 
-All skinnable keeps the original tooltip detection. My loot only needs
-a matching loot source and may miss empty corpses. My group also checks
-for observed group threat and an allowed tap. This estimate can miss
-unseen fights. Changing filters clears current reminders.
+Corpse ownership filters have been removed. Reminders now wait for a
+skinnable corpse that is empty or has loot you can take. If the game
+reports someone else's loot or no status, the addon retries during
+the existing watch. If status stays unknown, you may miss a reminder.
+Other players' emptied corpses can still trigger reminders.
 
 INSTALL
 
