@@ -1,4 +1,4 @@
-Skin Me Maybe  |  WoW Forever  |  1.5.0-beta.2
+Skin Me Maybe  |  WoW Forever  |  1.5.0-beta.3
 
 Your 1.3.x and 1.4.0 preferences carry over.
 Animated Misa and all seven custom tones in Random start enabled.
@@ -6,8 +6,11 @@ Animated Misa and all seven custom tones in Random start enabled.
 BETA OPTIONS
 
 Open /mskin > Beta options and choose Use My Character. Try a full
-body or portrait, size, rotation and a speech bubble. The character
-controls select the character. Restore mascot returns to a 2D companion.
+body or portrait, size, rotation and a speech bubble. Preview character, portrait and bubble controls
+leave the selected mascot alone. Use My Character selects the player for
+live alerts. Restore mascot returns to your last 2D companion.
+If the character model fails to load, the reminder keeps its text and
+retries three times. It never substitutes another mascot.
 Gear and form changes refresh the visible model. Some forms or races
 may not support every emote. The Expressive character preview lasts 12 seconds so you can see sleep.
 

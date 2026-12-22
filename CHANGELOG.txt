@@ -1,3 +1,10 @@
+Skin Me Maybe 1.5.0-beta.3 | WoW Forever
+
+- Previewing My Character no longer changes your live mascot selection.
+- Restore mascot returns to the previous companion.
+- If the 3D model fails, the text stays visible while the addon retries.
+  Misa no longer appears as a substitute.
+
 Skin Me Maybe 1.5.0-beta.2 | WoW Forever
 
 - Removed the ownership filters. Skinnable corpses from any player can qualify.

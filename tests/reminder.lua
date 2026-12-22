@@ -26,16 +26,18 @@ function methods:SetValue(v)
 end
 function methods:SetScript(key,value) self[key]=value end
 local framesSeen={}
-local companionPose
+local companionPose,mascotTexture,mascotRow
 local plate
 function methods:GetFont() return "font",12 end
 function methods:SetFont(font,size,flags) self.fontFlags=flags end
 function methods:SetShadowColor(r,g,b,a) self.shadowAlpha=a end
 function methods:CreateTexture()
-    return setmetatable({SetColorTexture=function(self,r,g,b,a)
+    return setmetatable({SetTexture=function(self,v)
+        if v:find(".tga",1,true) then mascotTexture=self;self.path=v end
+    end,SetColorTexture=function(self,r,g,b,a)
         if a==.72 then plate=self end
     end,SetShown=function(self,v) self.visible=v end,SetTexCoord=function(self,x,r,y,b)
-        if r-x==.125 and b-y==.25 then companionPose=1+8*x end
+        if r-x==.125 and b-y==.25 then mascotRow=y;companionPose=1+8*x end
         if r-x==.25 and b-y==.5 then framesSeen[#framesSeen+1]=1+4*x+8*y end
     end},{__index=function() return nop end})
 end
@@ -618,6 +620,59 @@ test("mixed loot rights in a pack",function()
     CanLootUnit=function(id) if id==A then return true,true else return true,false end end
     units.nameplate1=B;take(A,B);leave();assert(count==1 and alertText=="Wolf")
     CanLootUnit=normalLoot;wait(3);assert(count==2 and alertText=="Boar")
+end)
+test("Fox survives preview, appearance controls, reload and eight live alerts",function()
+    cmd("");click("Defaults");click("More");click("Buddy");click("Return")
+    click("Lab");click("PlayerTest");assert(model.shown)
+    click("View");click("Bubble");click("React")
+    assert(SkinMeMaybeDB.display.buddy==2)
+    click("LabBack");assert(not ui.shown)
+    fire("ADDON_LOADED","SkinMeMaybe")
+    for i=1,8 do
+        local id="Creature-Fox"..i
+        skins[id]=true;names[id]="Wolf";units.mouseover=id;near=true
+        take(id);leave()
+        assert(ui.shown and not model.shown and mascotTexture.visible)
+        assert(mascotTexture.path:find("Friends.tga",1,true) and mascotRow==.25)
+        wait(6)
+    end
+    click("Defaults")
+end)
+test("explicit selection restores each prior companion",function()
+    click("Defaults")
+    for i=1,4 do
+        if i>1 then click("More");click("Buddy");click("Return") end
+        click("Lab");click("PlayerTest");click("Player")
+        assert(SkinMeMaybeDB.display.buddy==5)
+        click("Player");click("LabBack")
+        assert(SkinMeMaybeDB.display.buddy==i and not model.shown)
+    end
+    click("Defaults")
+end)
+test("temporary player model failure retries on visible banner without Misa",function()
+    click("Lab");click("Player");click("LabBack");wait(6)
+    failModel=true;take(A);leave();assert(ui.shown and not model.shown and not mascotTexture.visible)
+    failModel=false;wait(.7);assert(model.shown and not mascotTexture.visible)
+    click("Defaults")
+end)
+test("permanent failure stays text only and retries are bounded",function()
+    local n=loads;failModel=true;click("Lab");click("Player");wait(3)
+    assert(ui.shown and not mascotTexture.visible and not model.shown and loads==n+4)
+    assert(SkinMeMaybeDB.display.buddy==5)
+    failModel=false;click("LabBack");click("Defaults")
+end)
+test("pending player retry cannot replace a chosen fox",function()
+    click("More");click("Buddy");click("Return");click("Lab")
+    failModel=true;click("PlayerTest");local n=loads
+    click("LabBack");failModel=false;take(A);leave()
+    assert(loads==n and not model.shown and mascotTexture.visible and mascotRow==.25)
+    click("Defaults")
+end)
+test("preview keeps text style when it ends",function()
+    click("Customize");click("Style2");click("Back");click("Lab")
+    click("PlayerTest");wait(6);assert(SkinMeMaybeDB.display.style==2)
+    click("LabBack");take(A);leave();assert(not model.shown and not mascotTexture.visible)
+    click("Defaults")
 end)
 test("standalone menu without Settings API",function()
     Settings=nil; UISpecialFrames={}
