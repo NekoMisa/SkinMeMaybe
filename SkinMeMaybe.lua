@@ -103,7 +103,7 @@ local last, ready, moving = nil, 0, false
 local function limit(n,a,b,d)
     return math.max(a,math.min(b,math.floor(tonumber(n) or d)))
 end
-local ext={live={},counts={0,0,0},buddies={"Misa","Fox","Dragon","Wolf"}}
+local ext={live={},counts={0,0,0},buddies={"Misa","Fox","Dragon","Wolf","My Character"}}
 function ext.stats()
     return string.format("%d alerts   %d skins   %d dismissed",ext.counts[1],ext.counts[2],ext.counts[3])
 end
@@ -136,7 +136,13 @@ local function setup(reset)
     p.pool=type(p.pool)=="table" and p.pool or {[1]=false}
     p.personality=limit(p.personality,1,3,p.motion==false and 1 or 2)
     p.motion=p.personality~=1
-    p.buddy=limit(p.buddy,1,4,1)
+    p.buddy=limit(p.buddy,1,5,1)
+    p.lastBuddy=limit(p.lastBuddy,1,4,1)
+    p.modelSize=limit(p.modelSize,72,160,128)
+    p.turn=limit(p.turn,-180,180,0)
+    p.filter=limit(p.filter,1,3,1)
+    p.portrait=p.portrait==true
+    p.bubble=p.bubble~=false
     p.duration=limit(p.duration,3,30,5)
     p.range=limit(p.range,0,500,0)
     p.cooldown=math.max(0,math.min(60,tonumber(p.cooldown) or 2.5))
@@ -201,10 +207,14 @@ local capturing=false
 local function altHeld()
     return IsAltKeyDown and IsAltKeyDown() or false
 end
+local function inset()
+    local p=db.display
+    return p.buddy==5 and math.max(88,p.modelSize-32) or 88
+end
 local function capture(on)
     if capturing==on then return end
     capturing=on
-    banner:SetHitRectInsets(on and db.display.style==4 and -88 or 0,0,0,0)
+    banner:SetHitRectInsets(on and db.display.style==4 and -inset() or 0,0,0,0)
     banner:EnableMouse(on)
 end
 local function syncMouse()
@@ -224,7 +234,11 @@ local function cancelMove()
     end
     capture(false)
 end
-banner:SetScript("OnHide",cancelMove)
+banner:SetScript("OnHide",function()
+    ext.usingPlayer=false
+    if ext.model then ext.model:Hide() end
+    cancelMove()
+end)
 banner:SetScript("OnMouseDown",function(self,button)
     if button=="LeftButton" and not db.display.locked and (moving or altHeld()) and not dragging and not inCombat() then
         dragging=true
@@ -251,10 +265,22 @@ banner:EnableMouse(false) -- Mouse handlers can enable input when registered.
 local contrast=banner:CreateTexture(nil,"BACKGROUND")
 contrast:SetColorTexture(0,0,0,.72)
 if contrast.SetIgnoreParentAlpha then contrast:SetIgnoreParentAlpha(true) end
+ext.tail={}
+for i=1,10 do
+    local stripe=banner:CreateTexture(nil,"BACKGROUND")
+    stripe:SetSize(1,2*i)
+    stripe:SetPoint("RIGHT",contrast,"LEFT",i-10,6)
+    ext.tail[i]=stripe
+end
 local function positionDismiss()
     local p=db.display
     local cat=p.style==4
-    local background=p.backdrop and (cat or p.style==2)
+    local bubble=cat and p.buddy==5 and p.bubble
+    local background=bubble or (p.backdrop and (cat or p.style==2))
+    for _,stripe in ipairs(ext.tail) do
+        stripe:SetShown(bubble)
+        if bubble then stripe:SetColorTexture(0,0,0,p.plate/100) end
+    end
     if background then contrast:SetColorTexture(0,0,0,p.plate/100) end
     contrast:SetShown(background)
     if not cat and not background then return end
@@ -263,7 +289,7 @@ local function positionDismiss()
     if background then
         contrast:ClearAllPoints()
         contrast:SetPoint("LEFT",banner,"LEFT",cat and 35 or 9,0)
-        contrast:SetSize(width+(cat and 43 or 18),54)
+        contrast:SetSize(width+(cat and 43 or 18),math.max(54,p.font*.51))
     end
     if not cat then return end
     ignore:ClearAllPoints()
@@ -273,10 +299,10 @@ end
 local function layout()
     local s=db.display.style
     local cat=s==4
-    banner:SetSize(s==3 and 52 or 356,cat and 128 or 66)
+    banner:SetSize(s==3 and 52 or 356,cat and (db.display.buddy==5 and math.max(128,db.display.modelSize) or 128) or 66)
     -- Misa extends 88 UI units past the banner's left edge.
     syncMouse()
-    banner:SetClampRectInsets(cat and -88 or 0,0,cat and 22 or 0,cat and -10 or 0)
+    banner:SetClampRectInsets(cat and -inset() or 0,0,cat and 22 or 0,cat and -10 or 0)
     place()
     for _,t in ipairs(backdrops) do t:SetShown(s==1) end
     mascot:SetShown(cat)
@@ -306,19 +332,78 @@ local function layout()
     ignore:SetPoint("RIGHT",s==3 and 0 or -12,s==3 and 19 or 0)
     ignore:SetSize(cat and 24 or s==3 and 18 or 60,s==3 and 18 or 24)
     if cat then caption:SetTextColor(1,.82,.86) else caption:SetTextColor(1,1,1) end
-    caption:SetText(cat and "×" or s==3 and "x" or moving and "Done" or "Ignore")
+    caption:SetText(cat and "x" or s==3 and "x" or moving and "Done" or "Ignore")
     heading:SetText(moving and "Drag to move" or (cat or db.display.words:find("%S")) and ext.line() or "Skin Me Maybe?")
 end
 local happy
 -- Six hand-picked poses in a 4 by 2 texture. Only change UVs on transitions.
 local currentPose
+-- The player model is a child of the reminder. Never change the actual player.
+function ext.configure(m)
+    local p=db.display
+    if not ext.usingPlayer or inCombat() then return end
+    read(m.SetPortraitZoom,m,p.portrait and 1 or 0)
+    read(m.SetFacing,m,math.rad(p.turn))
+    ext.sequence=nil
+end
+function ext.loadPlayer()
+    ext.usingPlayer=false
+    local p=db.display
+    local m=ext.model
+    if m then m:Hide() end
+    if p.style~=4 or p.buddy~=5 or inCombat() then return end
+    if not m then
+        local ok,frame=pcall(CreateFrame,"PlayerModel",nil,banner)
+        if not ok or not frame or not frame.SetUnit then return end
+        m=frame
+        ext.model=m
+        m:EnableMouse(false)
+        m:SetPoint("RIGHT",banner,"LEFT",32,0)
+        pcall(m.SetScript,m,"OnModelLoaded",function(self)
+            if ext.usingPlayer then ext.reframe=true end
+        end)
+    end
+    m:SetSize(p.modelSize,p.modelSize)
+    ext.usingPlayer=true
+    ext.reframe=false
+    m:Show()
+    local ok,loaded=pcall(m.SetUnit,m,"player")
+    if not ok or loaded==false then
+        ext.usingPlayer=false
+        m:Hide()
+        return
+    end
+    ext.configure(m)
+    mascot:Hide()
+end
+function ext.perform(t,celebrate)
+    local m=ext.model
+    local p=db.display
+    if ext.reframe then ext.reframe=false; ext.configure(m) end
+    local seq=0
+    if animate then
+        if celebrate then seq=68
+        elseif ext.pout then seq=77
+        elseif p.personality==3 and t>=10 then seq=100
+        elseif p.personality==3 and t>=9.3 then seq=99
+        elseif p.personality==3 and t<1.6 then seq=67
+        elseif p.personality==3 and t<2.1 then seq=0
+        elseif t<(p.personality==3 and 3.8 or 1.7) then seq=84 end
+    end
+    if ext.sequence==seq then return end
+    ext.sequence=seq
+    if not animate and m.FreezeAnimation and pcall(m.FreezeAnimation,m,0,0,0) then return end
+    if m.SetAnimation and not pcall(m.SetAnimation,m,seq) then read(m.SetAnimation,m,0) end
+end
+
 local function pose(t)
+    if ext.usingPlayer then ext.perform(t,happy); return end
     local p=db.display
     if p.personality==3 and animate and t<10 and t>ext.idle+.32 then
         ext.idle=t+1.1+math.random()*1.6
         ext.trick=math.random(2)==1 and 1 or 3
     end
-    if p.buddy~=1 or p.personality==3 then
+    if p.buddy~=5 and (p.buddy~=1 or p.personality==3) then
         local n=2
         if animate then
             local phase=t%2.6
@@ -366,9 +451,18 @@ banner:SetScript("OnUpdate",function(self)
         end
     end
     if dragging then self:SetAlpha(db.display.opacity/100); return end
+    if ext.reloadAt and GetTime()>=ext.reloadAt then
+        ext.reloadAt=nil
+        if ext.usingPlayer then
+            mascot:Show()
+            ext.loadPlayer()
+            currentPose=nil
+            pose(GetTime()-appeared)
+        end
+    end
     local remaining=hideAt-GetTime()
-    if animate then pose(GetTime()-appeared) end
-    if db.display.backdrop then contrast:SetAlpha(math.max(0,math.min(1,remaining*2))) end
+    if animate or (ext.usingPlayer and ext.reframe) then pose(GetTime()-appeared) end
+    if db.display.backdrop or db.display.buddy==5 then contrast:SetAlpha(math.max(0,math.min(1,remaining*2))) end
     if remaining<=0 then self:Hide()
     else self:SetAlpha(db.display.opacity/100*math.min(1,remaining*2)) end
 end)
@@ -384,7 +478,7 @@ local function show(text,preview,drag,silent)
     contrast:SetAlpha(1)
     local p=db.display
     currentPose=nil
-    mascot:SetTexture(media..((p.buddy~=1 or p.personality==3) and "Friends.tga" or "Misa.tga"))
+    mascot:SetTexture(media..((p.buddy~=5 and (p.buddy~=1 or p.personality==3)) and "Friends.tga" or "Misa.tga"))
     if p.personality==3 then
         ext.idle=.6+math.random()*.5
         ext.trick=math.random(2)==1 and 1 or 3
@@ -396,10 +490,12 @@ local function show(text,preview,drag,silent)
     layout()
     appeared=GetTime()
     animate=db.display.style==4 and db.display.motion~=false and not moving
+    ext.reloadAt=nil
+    ext.loadPlayer()
     pose(0)
     detail:SetText(text)
     positionDismiss()
-    hideAt=GetTime()+(moving and 60 or preview and 5 or p.persistent and math.huge or p.duration)
+    hideAt=GetTime()+(moving and 60 or preview and (ext.usingPlayer and p.personality==3 and 12 or 5) or p.persistent and math.huge or p.duration)
     banner:SetAlpha(db.display.opacity/100)
     banner:Show()
     if not moving and not silent then play(preview) end
@@ -410,7 +506,7 @@ local clearPins
 local function reset()
     ext.live={}
     clearPins()
-    pending, ignored = {}, {}
+    pending, ignored, ext.group = {}, {}, {}
     casting, lootUntil, quietUntil, nextAlert, scanAfter = nil, 0, 0, 0, 0
     banner:Hide()
 end
@@ -564,10 +660,32 @@ local function finish(id, now)
     ignored[id] = now + 180
 end
 
+-- Group mode needs positive evidence of participation while the mob is alive.
+-- Never treat a missing or restricted tap result as permission.
+ext.group={}
+function ext.observe(unit,id,now)
+    if db.display.filter~=3 or not read(IsInGroup) or read(UnitIsDead,unit)~=false then return end
+    if read(UnitIsTapDenied,unit)~=false or (ext.group[id] or 0)>now+116 then return end
+    local raid=read(IsInRaid)
+    local n=read(GetNumGroupMembers) or 0
+    for i=0,(raid and n or math.max(0,n-1)) do
+        local member=i==0 and "player" or (raid and "raid" or "party")..i
+        if type((read(UnitThreatSituation,member,unit)))=="number" then
+            ext.group[id]=now+120
+            return
+        end
+    end
+end
 local function inspect(unit, id, now)
-    if ext.live[id] or ignored[id] or not read(UnitIsDead, unit) then return end
+    if ext.live[id] or ignored[id] then return end
+    if not read(UnitIsDead,unit) then ext.observe(unit,id,now); return end
+    local filter=db.display.filter
+    if filter~=1 and read(UnitIsTapDenied,unit)==true then pending[id]=nil; return end
     local record = pending[id]
     if not record then
+        if filter==2 then return end
+        if filter==3 and (not read(IsInGroup) or (ext.group[id] or 0)<=now
+            or read(UnitIsTapDenied,unit)~=false) then return end
         -- Empty corpses and group loot may not yield an item source.
         -- Do not start a watch on a distant target or mouseover.
         if inCombat() or not read(CheckInteractDistance, unit, 3) then return end
@@ -666,6 +784,7 @@ local function isSkin(id)
 end
 
 local function scan(now)
+    for id,expiry in pairs(ext.group) do if expiry<=now then ext.group[id]=nil end end
     for _, unit in ipairs(tokens) do
         local id = idOf(unit)
         if id then inspect(unit, id, now) end
@@ -925,7 +1044,10 @@ local function registerSettings()
         backdrop="Add a dark plate behind text in Text or Mascot style.",
         outline="Draw a black edge around each letter.",
         shadow="Add a dark shadow for contrast on bright terrain.",
-        Buddy="Cycle through Misa, Fox, Dragon and Wolf. This selects Mascot style.",
+        turn="Turn your character left or right in the reminder.",
+        modelSize="Resize just the 3D character.",
+        Bubble="Show a speech bubble behind your reminder text. The separate text background can also be enabled.",
+        Buddy="Cycle through Misa, Fox, Dragon, Wolf and My Character. This selects Mascot style.",
         Personality="Basic stays still. Animated points and celebrates. Expressive adds idle poses, pouting and sleep after 10 seconds.",
         Channel="Choose which game volume control affects reminder sounds.",
         Minimap="Mark estimated loot spots for 30 seconds.",
@@ -937,6 +1059,7 @@ local function registerSettings()
         Defaults="Restore default settings for the current profile. Your Things to try progress stays saved.",
         Auto="Enable reminders when Skinning is detected.",On="Track even if Skinning cannot be detected.",Off="Stop tracking and clear reminders."
     }
+    tips.React=tips.Personality
     tips.Motion=tips.Personality
     tips.Plus,tips.Minus=tips.Distance,tips.Distance
     local function helpTip(b,key)
@@ -1088,7 +1211,7 @@ local function registerSettings()
                 local p=db.display
                 p[key]=limit(p[key]+sign*delta+(key=="cooldown" and sign<0 and .5 or 0),a,b,a)
                 update()
-                if key=="size" or key=="opacity" or key=="font" or key=="plate" then show("Preview",true,false,true) end
+                if key=="size" or key=="opacity" or key=="font" or key=="plate" or key=="modelSize" or key=="turn" then show("Preview",true,false,true) end
             end)
             steppers[control]=key
         end
@@ -1188,7 +1311,8 @@ local function registerSettings()
     button("Return","Back",278,12,70,function() more:Hide() end)
     local buddy=button("Buddy","",20,50,161,function()
         local p=db.display
-        p.buddy=p.buddy%4+1
+        if p.buddy==4 then p.lastBuddy=4 end
+        p.buddy=p.buddy%5+1
         p.style=4
         update()
         preview()
@@ -1257,14 +1381,94 @@ local function registerSettings()
     end)
     button("Try","Preview",189,444,161,preview)
     ext.refreshStats=function() if more:IsVisible() then stats:SetText(ext.stats()) end end
+    panel=main
+    local lab=CreateFrame("Frame","SkinMeMaybeLabPage",main)
+    lab:SetAllPoints(main)
+    lab:SetFrameLevel(main:GetFrameLevel()+10)
+    lab:EnableMouse(true)
+    local dark=lab:CreateTexture(nil,"BACKGROUND")
+    dark:SetAllPoints(lab)
+    dark:SetColorTexture(.058,.04,.07,1)
+    lab:Hide()
+    button("Lab","Beta options",193,408,155,function() lab:Show(); update() end)
+    panel=lab
+    text("GameFontNormalLarge",22,18,"My Character")
+    button("LabBack","Back",278,12,70,function() lab:Hide() end)
+    local function usePlayer()
+        local p=db.display
+        p.style,p.buddy=4,5
+        update()
+        show("Young Wolf  (test)",true,false,true)
+    end
+    local selectPlayer=button("Player","My Character",20,53,161,function()
+        local p=db.display
+        if p.style==4 and p.buddy==5 then
+            p.buddy=p.lastBuddy or 1
+            update()
+            show("Young Wolf  (test)",true,false,true)
+        else
+            if p.buddy~=5 then p.lastBuddy=p.buddy end
+            usePlayer()
+        end
+    end)
+    local view=button("View","",189,53,161,function()
+        db.display.portrait=not db.display.portrait
+        usePlayer()
+    end)
+    step("modelSize","Size",20,87,72,160,8,"px")
+    step("turn","Rotate",189,87,-180,180,15," deg")
+    local bubble=button("Bubble","",20,121,161,function()
+        db.display.bubble=not db.display.bubble
+        usePlayer()
+    end)
+    local reaction=button("React","",189,121,161,function()
+        local p=db.display
+        p.personality=p.personality%3+1
+        p.motion=p.personality~=1
+        usePlayer()
+    end)
+    text("GameFontHighlightSmall",22,160,"Preview your current gear. Some forms may look different.")
+    text("GameFontHighlightSmall",22,180,"Expressive waves, points and sleeps after 10 seconds.")
+    text("GameFontNormalLarge",22,217,"Corpse filter")
+    local filters={}
+    for i,name in ipairs({"All skinnable","My loot only","My group"}) do
+        filters[i]=button("Filter"..i,name,20+(i-1)*111,251,109,function()
+            if db.display.filter~=i then
+                reset()
+                db.display.filter=i
+                update()
+            end
+        end)
+    end
+    text("GameFontHighlightSmall",22,294,"All skinnable uses the usual nearby tooltip check.")
+    text("GameFontHighlightSmall",22,317,"My loot only can miss empty corpses.")
+    text("GameFontHighlightSmall",22,340,"My group adds observed group fights when tap data")
+    text("GameFontHighlightSmall",22,357,"is available. Unseen kills may be missed.")
+    text("GameFontNormal",22,386,"Switching filters clears current reminders.")
+    button("PlayerTest","Preview character",20,429,161,usePlayer)
+    button("LabDone","Done",189,429,161,function() lab:Hide() end)
+    local function syncLab(p)
+        local on=p.style==4 and p.buddy==5
+        selectPlayer:SetText(on and "Restore mascot" or "Use My Character")
+        view:SetText(p.portrait and "Portrait" or "Full body")
+        bubble:SetText(p.bubble and "Bubble on" or "Bubble off")
+        reaction:SetText(({"Basic","Animated","Expressive"})[p.personality])
+        for i,b in ipairs(filters) do b:SetEnabled(i~=p.filter) end
+        for b,key in pairs(steppers) do
+            if key=="modelSize" or key=="turn" then b:SetEnabled(on) end
+        end
+    end
+    panel=main
+
     local original=update
     update=function()
         original()
         local p=db.display
-        local disabled={duration=p.persistent,plate=not p.backdrop or (p.style~=2 and p.style~=4),font=p.style==3,delay=not db.sound}
+        local disabled={duration=p.persistent,plate=not (p.backdrop or (p.style==4 and p.buddy==5 and p.bubble)) or (p.style~=2 and p.style~=4),font=p.style==3,delay=not db.sound}
         for b,key in pairs(steppers) do b:SetEnabled(not disabled[key]) end
         for key,row in pairs(labels) do row[1]:SetAlpha(disabled[key] and .45 or 1) end
         channel:SetEnabled(db.sound)
+        syncLab(p)
         buddy:SetText(ext.buddies[p.buddy])
         personality:SetText(({"Basic","Animated","Expressive"})[p.personality])
         for k,b in pairs(flags) do b:SetChecked(k=="useShared" and SkinMeMaybeDB.useShared or p[k] or false) end
@@ -1340,7 +1544,7 @@ local function registerSettings()
     end)
     panel=main
     function ext.welcome()
-        if SkinMeMaybeTips140.seen or inCombat() or UnitIsDeadOrGhost("player") then return end
+        if SkinMeMaybeTips140.characterSeen or inCombat() or UnitIsDeadOrGhost("player") then return end
         local box=CreateFrame("Frame","SkinMeMaybeWelcome",UIParent)
         box:Hide()
         box:SetSize(406,171)
@@ -1351,22 +1555,22 @@ local function registerSettings()
         bg:SetAllPoints(box)
         bg:SetColorTexture(.065,.037,.07,.98)
         panel=box
-        text("GameFontNormalLarge",20,18,"Skin Me Maybe  |  1.4.0")
-        text("GameFontHighlight",20,50,"Try new mascots, reactions and reminder options!")
+        text("GameFontNormalLarge",20,18,"Skin Me Maybe  |  1.5 Beta")
+        text("GameFontHighlight",20,50,"Try your own WoW character as the reminder!")
         text("GameFontHighlightSmall",20,76,"Hold Alt and left-drag a reminder to move it.")
-        text("GameFontHighlightSmall",20,95,"Open /mskin for settings and Things to try.")
+        text("GameFontHighlightSmall",20,95,"Open /mskin > Beta options for models and loot filters.")
         button("WelcomeSettings","Settings",18,125,110,function() box:Hide(); openSettings() end)
-        button("WelcomeList","Things to try",133,125,137,function()
+        button("WelcomeList","Beta options",133,125,137,function()
             box:Hide()
-            if not inCombat() then openSettings(); openList() end
+            if not inCombat() then openSettings(); lab:Show(); update() end
         end)
         button("WelcomeClose","Close",275,125,110,function() box:Hide() end)
         panel=main
         ext.welcomeBox=box
         box:Show()
-        SkinMeMaybeTips140.seen=true
+        SkinMeMaybeTips140.characterSeen=true
     end
-    panel:SetScript("OnHide",function() page:Hide(); more:Hide(); checklist:Hide() end)
+    panel:SetScript("OnHide",function() page:Hide(); more:Hide(); checklist:Hide(); lab:Hide() end)
 
 
     local syncing = false
@@ -1437,6 +1641,9 @@ local function handle(_, event, ...)
         refresh()
         syncLauncher()
         registerSettings()
+    elseif event=="PLAYER_EQUIPMENT_CHANGED" or event=="UPDATE_SHAPESHIFT_FORM" or event=="UNIT_MODEL_CHANGED" then
+        if event=="UNIT_MODEL_CHANGED" and visible(...)~="player" then return end
+        if ext.usingPlayer and banner:IsVisible() and not inCombat() then ext.reloadAt=now+.15 end
     elseif event == "PLAYER_ENTERING_WORLD" then
         syncLauncher()
         reset()
@@ -1510,6 +1717,9 @@ local function handle(_, event, ...)
     end
 end
 
+events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+events:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
+events:RegisterUnitEvent("UNIT_MODEL_CHANGED","player")
 events:SetScript("OnEvent", handle)
 events:SetScript("OnUpdate", tick)
 for _, event in ipairs({

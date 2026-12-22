@@ -1,7 +1,20 @@
-Skin Me Maybe  |  WoW Forever  |  1.4.0
+Skin Me Maybe  |  WoW Forever  |  1.5.0-beta.1
 
-Your 1.3.x preferences carry over.
+Your 1.3.x and 1.4.0 preferences carry over.
 Animated Misa and all seven custom tones in Random start enabled.
+
+BETA OPTIONS
+
+Open /mskin > Beta options and choose Use My Character. Try a full
+body or portrait, size, rotation and a speech bubble. The character
+controls select the character. Restore mascot returns to a 2D companion.
+Gear and form changes refresh the visible model. Some forms or races
+may not support every emote. The Expressive character preview lasts 12 seconds so you can see sleep.
+
+All skinnable keeps the original tooltip detection. My loot only needs
+a matching loot source and may miss empty corpses. My group also checks
+for observed group threat and an allowed tap. This estimate can miss
+unseen fights. Changing filters clears current reminders.
 
 INSTALL
 
