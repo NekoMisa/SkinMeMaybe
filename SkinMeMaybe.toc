@@ -2,8 +2,9 @@
 ## Title: Skin Me Maybe
 ## Notes: A quiet nudge when you leave a skinnable corpse behind after combat. Type /mskin for options.
 ## Author: Misa
-## Version: 1.3.0
+## Version: 1.4.0
 ## IconTexture: Interface\Icons\INV_Misc_Pelt_Wolf_01
+## SavedVariables: SkinMeMaybeSharedDB, SkinMeMaybeBeta140, SkinMeMaybeTips140
 ## SavedVariablesPerCharacter: SkinMeMaybeDB
 
 SkinMeMaybe.lua

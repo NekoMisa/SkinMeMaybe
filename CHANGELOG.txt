@@ -1,3 +1,23 @@
+Skin Me Maybe 1.4.0 | WoW Forever
+
+- Open /mskin > Things to try for 14 optional suggestions with saved progress.
+- Hold Alt and left-drag a reminder to move it. Lock its position in Display & sounds.
+- Pick Misa, Fox, Dragon or Wolf and Basic, Animated or Expressive reactions.
+  Expressive companions now wait 10 seconds before sleeping.
+- Customize text, contrast, background opacity, alert duration and cooldowns.
+- Keep visible, estimated distance, maximum distance and shared settings are optional.
+  The beta direction arrow has been removed. Minimap marks remain available.
+- Hover over controls for help. Type /mskin stats for session totals.
+
+Skin Me Maybe 1.3.1-beta.1 | WoW Forever
+
+- Hold Alt and left-drag the reminder while it is visible. Release to save.
+- Lock position prevents dragging and accidental position resets.
+- In /mskin > Display & sounds, choose a dark text background, black
+  outline and shadow independently for Misa and Text styles.
+- Normal clicks pass through the reminder except for its dismiss button.
+- Existing 1.3.0 preferences carry over.
+
 Skin Me Maybe 1.3.0 | WoW Forever
 
 Open /mskin or click the pelt icon on the minimap.
