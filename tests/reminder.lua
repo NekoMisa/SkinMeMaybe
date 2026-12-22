@@ -26,8 +26,14 @@ function methods:SetValue(v)
 end
 function methods:SetScript(key,value) self[key]=value end
 local framesSeen={}
+local plate
+function methods:GetFont() return "font",12 end
+function methods:SetFont(font,size,flags) self.fontFlags=flags end
+function methods:SetShadowColor(r,g,b,a) self.shadowAlpha=a end
 function methods:CreateTexture()
-    return setmetatable({SetTexCoord=function(self,x,r,y,b)
+    return setmetatable({SetColorTexture=function(self,r,g,b,a)
+        if a==.72 then plate=self end
+    end,SetShown=function(self,v) self.visible=v end,SetTexCoord=function(self,x,r,y,b)
         if r-x==.25 and b-y==.5 then framesSeen[#framesSeen+1]=1+4*x+8*y end
     end},{__index=function() return nop end})
 end
@@ -392,6 +398,52 @@ test("minimap drag saves position and defaults restore it",function()
     assert(b.shown and not SkinMeMaybeDB.rimX and not SkinMeMaybeDB.minimap)
 end)
 
+
+local alt=false
+function IsAltKeyDown() return alt end
+local function toggle(k,v)
+    widget(k):SetChecked(v);click(k)
+end
+test("Alt-drag a live reminder, hold past fade and release Alt first",function()
+    cmd("");click("Defaults");take(A);leave()
+    assert(ui.shown and not ui.mouse)
+    ui:OnMouseDown("LeftButton");assert(not ui.movingNow)
+    alt=true;wait(.15);assert(ui.mouse and ui.hitLeft==-88)
+    ui:OnMouseDown("LeftButton");alt=false;wait(6)
+    assert(ui.movingNow and ui.shown and ui.mouse)
+    ui:OnMouseUp("LeftButton")
+    local p=SkinMeMaybeDB.display
+    assert(not ui.mouse and ui.shown and p.x==0 and p.y==100)
+    wait(2.5);assert(not ui.shown)
+end)
+test("locked preview, shortcut and live reminder",function()
+    cmd("");click("Defaults");toggle("locked",true)
+    assert(not widget("Move").enabled and not widget("Center").enabled)
+    cmd("move");assert(not ui.shown)
+    alt=true;take(A);leave();assert(ui.shown and not ui.mouse)
+    ui:OnMouseDown("LeftButton");assert(not ui.movingNow)
+    fire("ADDON_LOADED","SkinMeMaybe");assert(SkinMeMaybeDB.display.locked)
+    toggle("locked",false);assert(ui.mouse)
+    alt=false;wait(.15);assert(not ui.mouse)
+end)
+test("combat interrupts Alt-drag without saving",function()
+    cmd("");click("Defaults");alt=true;cmd("test")
+    ui:OnMouseDown("LeftButton");assert(ui.movingNow);start()
+    assert(not ui.shown and not ui.mouse and not ui.movingNow)
+    assert(SkinMeMaybeDB.display.y==155)
+    stop();alt=false
+end)
+test("contrast controls preview silently and respect styles",function()
+    cmd("");click("Defaults")
+    assert(widget("shadow").checked and widget("outline").checked and not widget("backdrop").checked)
+    toggle("backdrop",true);assert(plate.visible and ui.shown and sound==0)
+    toggle("outline",false);toggle("shadow",false)
+    assert(ui.fontFlags=="" and ui.shadowAlpha==0)
+    click("Style1");assert(not plate.visible and not widget("backdrop").enabled)
+    click("Style2");assert(plate.visible and widget("backdrop").enabled)
+    click("Style3");assert(not plate.visible)
+    click("Defaults")
+end)
 
 test("standalone menu without Settings API",function()
     Settings=nil; UISpecialFrames={}

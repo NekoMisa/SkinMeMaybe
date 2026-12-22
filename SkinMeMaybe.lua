@@ -107,6 +107,10 @@ local function setup(reset)
     local p = not reset and db.display
     if type(p) ~= "table" then p={} end
     db.display=p
+    p.locked=p.locked==true
+    p.backdrop=p.backdrop==true
+    p.outline=p.outline~=false
+    p.shadow=p.shadow~=false
     p.style=limit(p.style,1,4,4)
     p.size=limit(p.size,60,160,100)
     p.opacity=limit(p.opacity,20,100,100)
@@ -147,24 +151,37 @@ local lines={"Skin me, maybe?","Psst! Free leather!","One more hide?","Forgot so
 banner:SetMovable(true)
 banner:SetClampedToScreen(true)
 local dragging=false
+local hideAt, appeared, animate = 0, 0, false
+local capturing=false
+local function altHeld()
+    return IsAltKeyDown and IsAltKeyDown() or false
+end
+local function capture(on)
+    if capturing==on then return end
+    capturing=on
+    banner:SetHitRectInsets(on and db.display.style==4 and -88 or 0,0,0,0)
+    banner:EnableMouse(on)
+end
+local function syncMouse()
+    capture(dragging or (not db.display.locked and (moving or altHeld())))
+end
 local function place()
     local p=db.display
     banner:SetScale(p.size/100)
     banner:ClearAllPoints()
     banner:SetPoint("CENTER",UIParent,"CENTER",p.x*100/p.size,p.y*100/p.size)
 end
-local function lock()
-    if moving then
+local function cancelMove()
+    if moving or dragging then
         if dragging then banner:StopMovingOrSizing() end
         dragging=false
-        banner:SetHitRectInsets(0,0,0,0)
-        banner:EnableMouse(false)
         moving=false
     end
+    capture(false)
 end
-banner:SetScript("OnHide",lock)
+banner:SetScript("OnHide",cancelMove)
 banner:SetScript("OnMouseDown",function(self,button)
-    if moving and button=="LeftButton" and not dragging and not inCombat() then
+    if button=="LeftButton" and not db.display.locked and (moving or altHeld()) and not dragging and not inCombat() then
         dragging=true
         self:StartMoving()
     end
@@ -177,14 +194,31 @@ banner:SetScript("OnMouseUp",function(self,button)
     local cx,cy=UIParent:GetCenter()
     local p=db.display
     p.x,p.y=x*p.size/100-cx,y*p.size/100-cy
-    lock()
     place()
-    self:Hide()
+    if moving then
+        self:Hide()
+    else
+        hideAt=math.max(hideAt,GetTime()+2)
+        syncMouse()
+    end
 end)
+banner:EnableMouse(false) -- Mouse handlers can enable input when registered.
+local contrast=banner:CreateTexture(nil,"BACKGROUND")
+contrast:SetColorTexture(0,0,0,.72)
 local function positionDismiss()
-    if db.display.style ~= 4 then return end
+    local p=db.display
+    local cat=p.style==4
+    local background=p.backdrop and (cat or p.style==2)
+    contrast:SetShown(background)
+    if not cat and not background then return end
     -- Labels start 44 units from the left and are clipped at 204.
     local width = math.min(204, math.max(heading:GetStringWidth() or 0, detail:GetStringWidth() or 0))
+    if background then
+        contrast:ClearAllPoints()
+        contrast:SetPoint("LEFT",banner,"LEFT",cat and 35 or 9,0)
+        contrast:SetSize(width+(cat and 43 or 18),54)
+    end
+    if not cat then return end
     ignore:ClearAllPoints()
     ignore:SetPoint("LEFT",banner,"LEFT",44+width+7,0)
 end
@@ -194,7 +228,7 @@ local function layout()
     local cat=s==4
     banner:SetSize(s==3 and 52 or 356,cat and 128 or 66)
     -- Misa extends 88 UI units past the banner's left edge.
-    banner:SetHitRectInsets(moving and cat and -88 or 0,0,0,0)
+    syncMouse()
     banner:SetClampRectInsets(cat and -88 or 0,0,cat and 22 or 0,cat and -10 or 0)
     place()
     for _,t in ipairs(backdrops) do t:SetShown(s==1) end
@@ -212,8 +246,12 @@ local function layout()
     for _,f in ipairs({heading,detail}) do
         f:ClearAllPoints()
         f:SetPoint("LEFT",s==2 and 18 or cat and 44 or 70,f==heading and 10 or -11)
-        outlined(f,cat)
-        f:SetShadowOffset(1,-1)
+        local floating=cat or s==2
+        outlined(f,floating and db.display.outline)
+        local shadow=not floating or db.display.shadow
+        f:SetShadowColor(0,0,0,shadow and 1 or 0)
+        local offset=floating and 2 or 1
+        f:SetShadowOffset(offset,-offset)
     end
     ignore:ClearAllPoints()
     ignore:SetPoint("RIGHT",s==3 and 0 or -12,s==3 and 19 or 0)
@@ -222,7 +260,6 @@ local function layout()
     caption:SetText(cat and "×" or s==3 and "x" or moving and "Done" or "Ignore")
     heading:SetText(moving and "Drag to move" or cat and lines[math.random(#lines)] or "Skin Me Maybe?")
 end
-local hideAt, appeared, animate = 0, 0, false
 local shownID, happy
 -- Six hand-picked poses in a 4 by 2 texture. Only change UVs on transitions.
 local currentPose
@@ -244,18 +281,20 @@ local function pose(t)
     mascot:SetTexCoord(x,x+.25,y,y+.5)
 end
 banner:SetScript("OnUpdate",function(self)
+    if inCombat() then self:Hide(); return end
+    syncMouse()
+    if dragging then self:SetAlpha(db.display.opacity/100); return end
     local remaining=hideAt-GetTime()
     if animate then pose(GetTime()-appeared) end
-    if inCombat() or remaining<=0 then self:Hide()
+    if remaining<=0 then self:Hide()
     else self:SetAlpha(db.display.opacity/100*math.min(1,remaining*2)) end
 end)
 local displayed
-local function show(text,preview,drag)
+local function show(text,preview,drag,silent)
     if inCombat() then return false end
     displayed=nil
-    lock()
+    cancelMove()
     moving=drag or false
-    banner:EnableMouse(moving)
     banner:SetFrameStrata(preview and "FULLSCREEN_DIALOG" or "HIGH")
     shownID,happy=nil,false
     layout()
@@ -267,7 +306,7 @@ local function show(text,preview,drag)
     hideAt=GetTime()+(moving and 60 or 5)
     banner:SetAlpha(db.display.opacity/100)
     banner:Show()
-    if not moving then play(preview) end
+    if not moving and not silent then play(preview) end
     return true
 end
 
@@ -539,7 +578,7 @@ local function tick(_, dt)
     end
     if next(spots) then updatePins(now) end
     if not next(pending) then return end
-    local blocked = moving or inCombat() or casting or now < lootUntil or now < quietUntil
+    local blocked = dragging or moving or inCombat() or casting or now < lootUntil or now < quietUntil
         or now < nextAlert or UnitIsDeadOrGhost("player")
     local x, y, map = position()
     local step = (read(GetUnitSpeed,"player") or 0) * dt
@@ -579,6 +618,10 @@ local function tick(_, dt)
 end
 
 local function movePreview()
+    if db.display.locked then
+        message("Uncheck Lock position in Display & sounds to move the reminder.")
+        return
+    end
     if not show("Release to save",true,true) then message("Move the reminder after combat.") end
 end
 
@@ -788,8 +831,8 @@ local function registerSettings()
             preview()
         end)
     end
-    button("Move","Drag to move",20,80,120,movePreview)
-    button("Center","Reset position",142,80,116,function()
+    local moveButton=button("Move","Drag to move",20,80,120,movePreview)
+    local resetButton=button("Center","Reset position",142,80,116,function()
         db.display.x,db.display.y=0,155
         preview()
     end)
@@ -808,15 +851,15 @@ local function registerSettings()
     end
     step("size","Size",20,114,60,160,10,"%")
     step("opacity","Opacity",189,114,20,100,10,"%")
-    text("GameFontNormal",22,156,"Notification sound")
-    local channel=button("Channel","",189,150,161,function()
+    text("GameFontNormal",22,240,"Notification sound")
+    local channel=button("Channel","",189,234,161,function()
         db.display.channel=db.display.channel%3+1
         update()
     end)
     local options={}
     for i=1,10 do
         local title=names[i] or (i==9 and "Random" or "Off")
-        options[i]=button("Tone"..i,title,20+((i-1)%2)*169,182+math.floor((i-1)/2)*29,161,function()
+        options[i]=button("Tone"..i,title,20+((i-1)%2)*169,266+math.floor((i-1)/2)*29,161,function()
             local p=db.display
             if db.sound and p.tone==9 and i<=8 then
                 p.pool[i]=p.pool[i]==false
@@ -831,11 +874,42 @@ local function registerSettings()
             update()
         end)
     end
-    local hint=text("GameFontHighlightSmall",22,333,"")
-    step("delay","Cooldown",20,360,0,30,1,"s")
-    button("Listen","Play sound",189,360,161,function() play(true) end)
+    local hint=text("GameFontHighlightSmall",22,417,"")
+    step("delay","Cooldown",20,444,0,30,1,"s")
+    button("Listen","Play sound",189,444,161,function() play(true) end)
+    local switches={}
+    local function option(key,title,x,y)
+        local b=CreateFrame("CheckButton","SkinMeMaybe"..key,page,"UICheckButtonTemplate")
+        b:SetSize(26,26)
+        b:SetPoint("TOPLEFT",x,-y)
+        b:SetHitRectInsets(0,-135,0,0)
+        text("GameFontHighlight",x+28,y+6,title)
+        b:SetScript("OnClick",function(self)
+            db.display[key]=not not self:GetChecked()
+            if key=="locked" then
+                if moving or dragging then banner:Hide()
+                elseif banner:IsVisible() then syncMouse() end
+            elseif not inCombat() then
+                show("Young Wolf  (test)",true,false,true)
+            end
+            update()
+        end)
+        switches[key]=b
+    end
+    option("locked","Lock position",18,148)
+    option("backdrop","Text background",187,148)
+    option("outline","Text outline",18,176)
+    option("shadow","Text shadow",187,176)
+    local moveHint=text("GameFontHighlightSmall",22,207,"")
     update=function()
         local p=db.display
+        for key,b in pairs(switches) do
+            b:SetChecked(p[key])
+            b:SetEnabled(key=="locked" or p.style==2 or p.style==4)
+        end
+        moveButton:SetEnabled(not p.locked)
+        resetButton:SetEnabled(not p.locked)
+        moveHint:SetText(p.locked and "Unlock to move or reset the reminder." or "Hold Alt and drag a visible reminder to move it.")
         motion:SetText(p.motion==false and "Still" or "Motion")
         motion:SetEnabled(p.style==4)
         for i,r in ipairs(rows) do r[1]:SetEnabled(i~=p.style) end
@@ -882,7 +956,7 @@ local function registerSettings()
         Settings.RegisterAddOnCategory(category)
         openPanel = function() Settings.OpenToCategory(category:GetID()) end
     else
-        panel:SetSize(390, 416)
+        panel:SetSize(390, 500)
         panel:SetPoint("CENTER")
         panel:SetFrameStrata("DIALOG")
         panel:EnableMouse(true)

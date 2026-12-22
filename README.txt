@@ -1,6 +1,6 @@
-Skin Me Maybe  |  WoW Forever  |  1.3.0
+Skin Me Maybe  |  WoW Forever  |  1.3.1-beta.1
 
-Upgrading from beta 2 keeps your settings. Earlier builds reset once, including mute.
+Your 1.3.0 settings carry over.
 Animated Misa and all seven custom tones in Random start enabled.
 
 INSTALL
@@ -21,6 +21,10 @@ banner. Text removes the background. Icon uses a small X to dismiss.
 Misa points at floating text. Click the small X to dismiss. Click Motion to keep her still.
 Choose Drag to move or type /mskin move outside combat. Hold the left
 mouse button on Misa or the text and release to save and lock.
+Hold Alt and left-drag a visible reminder to move it. Release the mouse
+to save. Enable Lock position in Display & sounds to prevent movement.
+Misa and Text styles support optional Text background, Text outline and
+Text shadow. The background starts off. Outline and shadow start on.
 Reset position restores the original anchor. Size and opacity apply to
 all styles. Defaults resets all preferences for this character.
 
