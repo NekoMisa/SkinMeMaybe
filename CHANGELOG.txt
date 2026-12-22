@@ -1,3 +1,15 @@
+Skin Me Maybe 1.4.0-beta.1 | WoW Forever
+
+- A one-time welcome links to settings and a dedicated beta checklist.
+  Check off 14 optional tests in /mskin and resume on another character.
+- Choose Basic, Animated or Expressive for Misa, Fox, Dragon or Wolf.
+- Add custom lines and tune font size and text background opacity.
+- Set alert duration and cooldown, or keep reminders visible until cleared.
+- Optionally show estimated distance and direction and set a maximum range.
+- Review session totals with /mskin stats and opt into shared settings.
+- Existing motion-off preferences carry over as Basic. New tracking options
+  and sharing start off. See /mskin > More options.
+
 Skin Me Maybe 1.3.1-beta.1 | WoW Forever
 
 - Hold Alt and left-drag the reminder while it is visible. Release to save.

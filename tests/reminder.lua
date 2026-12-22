@@ -51,7 +51,7 @@ function methods:SetFrameStrata(v) self.strata=v end
 function methods:StartMoving() self.movingNow=true end
 function methods:StopMovingOrSizing() self.movingNow=false end
 function methods:Show()
-    assert(not combat); self.shown=true
+    assert(not combat,self.frameName); self.shown=true
     if self.frameName=="SkinMeMaybeOptions" then self:OnShow() elseif self==frames[2] then count=count+1 end
 end
 function CreateFrame(kind,name,parent)
@@ -445,6 +445,78 @@ test("contrast controls preview silently and respect styles",function()
     click("Defaults")
 end)
 
+function methods:GetText() return self.text end
+test("personality cycle and alternative mascots",function()
+    cmd("");click("Defaults");click("More")
+    local p=SkinMeMaybeDB.display
+    assert(p.personality==2 and p.buddy==1)
+    click("Personality");assert(not p.motion)
+    click("Personality");assert(p.personality==3)
+    for i=2,4 do click("Buddy");assert(p.buddy==i); wait(4) end
+    click("Buddy");click("Return");wait(6)
+    take(A);leave();wait(3);frames[3]:OnClick();assert(ui.shown);wait(1);assert(not ui.shown)
+end)
+test("persistent resumes silently after combat, survives missing token",function()
+    click("Defaults");toggle("persistent",true);take(A);leave();wait(11);assert(ui.shown)
+    start();wait(2);assert(not ui.shown);stop();wait(1);assert(ui.shown and sound==1)
+    units.mouseover=A;skins[A]="hidden";wait(2);assert(ui.shown)
+    skins[A]=false;wait(1.3);assert(not ui.shown)
+end)
+test("distance and cutoff with unavailable coordinates",function()
+    click("Defaults");toggle("distance",true);toggle("arrow",true);click("rangeUp")
+    take(A);leave();assert(alertText:find("~11 yd"))
+    coords=false;wait(.3);assert(alertText=="Wolf");coords=true;leave(50);assert(not ui.shown)
+end)
+test("persistent grouped alert clears only matched skins",function()
+    click("Defaults");toggle("persistent",true);units.nameplate1=B;take(A,B);leave()
+    units.mouseover=B;spell("START");spell("SUCCEEDED");wait(1);assert(alertText=="Wolf")
+    units.mouseover=A;spell("START");spell("SUCCEEDED");wait(2);assert(not ui.shown)
+end)
+test("sharing opt in restores personal options",function()
+    click("Defaults");local old=SkinMeMaybeDB.display
+    toggle("useShared",true);click("durationUp");assert(old.duration==5 and SkinMeMaybeSharedDB.display.duration==6)
+    toggle("useShared",false);click("durationDown");assert(old.duration==4 and SkinMeMaybeSharedDB.display.duration==6)
+    toggle("useShared",true);click("durationUp");assert(SkinMeMaybeSharedDB.display.duration==7)
+    toggle("useShared",false)
+end)
+test("custom message sanitization and independent font and contrast",function()
+    click("Defaults");click("More");widget("Words"):SetText("Hi|;Boo");click("Save")
+    click("fontUp");click("plateDown")
+    local p=SkinMeMaybeDB.display
+    assert(p.words=="Hi;Boo" and p.font==105 and p.size==100 and p.plate==68 and p.opacity==100)
+    click("Return");click("Defaults")
+end)
+test("duration and alert gap",function()
+    click("Defaults");click("durationDown");click("durationDown")
+    SkinMeMaybeDB.display.cooldown=8
+    take(A);leave();wait(2.5);assert(not ui.shown)
+    units.mouseover=B;near=true;take(B);leave();assert(count==1);wait(5);assert(count==2)
+    click("Defaults")
+end)
+test("persistent survives preview and clears on dismissal",function()
+    click("Defaults");toggle("persistent",true);take(A);leave();cmd("test");wait(6)
+    assert(ui.shown and alertText=="Wolf");frames[3]:OnClick();wait(2);assert(not ui.shown)
+    click("Defaults")
+end)
+test("welcome appears once and links to the checklist",function()
+    local box=widget("Welcome")
+    assert(SkinMeMaybeBeta140.seen)
+    click("WelcomeList")
+    assert(not box.shown and widget("Checklist").shown and widget("Options").shown)
+    toggle("Check1",true);click("ChecklistBack");assert(not widget("Checklist").shown)
+    click("ChecklistOpen");assert(widget("Check1").checked)
+    click("ListReset");assert(not widget("Check1").checked and SkinMeMaybeBeta140.seen)
+    click("ChecklistBack");fire("PLAYER_ENTERING_WORLD");assert(not box.shown and widget("Welcome")==box)
+end)
+test("welcome waits for combat and defaults preserve checks",function()
+    SkinMeMaybeBeta140.seen=nil
+    start();fire("PLAYER_ENTERING_WORLD");assert(not SkinMeMaybeBeta140.seen)
+    stop();assert(widget("Welcome").shown);click("WelcomeSettings")
+    click("ChecklistOpen");toggle("Check14",true);click("ChecklistBack");click("Defaults")
+    fire("ADDON_LOADED","SkinMeMaybe");fire("PLAYER_ENTERING_WORLD");click("ChecklistOpen")
+    assert(not widget("Welcome").shown and widget("Check14").checked)
+    click("ChecklistBack")
+end)
 test("standalone menu without Settings API",function()
     Settings=nil; UISpecialFrames={}
     local base=#frames
@@ -456,4 +528,5 @@ end)
 print(cases.." checks passed")
 
 assert(SLASH_SKINMEMAYBE1 == "/mskin" and SLASH_SKINMEMAYBE2 == "/skinmemaybe")
+
 
